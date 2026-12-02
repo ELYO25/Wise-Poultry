@@ -1,0 +1,34 @@
+name: akoho_assistant
+description: Assistant d'élevage avicole 100 % hors ligne (suivi, alertes, prévisions).
+publish_to: "none"
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+
+  sqflite: any        # base SQLite locale
+  path: any           # chemins de fichiers
+  provider: any       # état global (AppState)
+  intl: any           # dates et nombres en français
+  share_plus: any     # partage du fichier de sauvegarde
+
+  # Rappels de vaccins : à activer plus tard, avec sa configuration Android
+  # (core library desugaring dans android/app/build.gradle) :
+  # flutter_local_notifications: any
+  # timezone: any
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: any
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/references.json
