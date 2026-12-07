@@ -3,6 +3,7 @@
 // - affiche les réponses de ia/assistant.dart et ses suggestions ;
 // - enregistre le suivi compris dans une phrase, après confirmation,
 //   en le fusionnant avec ce qui était déjà saisi pour la journée ;
+// - conserve une discussion indépendante pour chaque lot en mémoire ;
 // - reçoit les messages tapés dans la « saisie rapide » de l'Accueil.
 // =====================================================================
 import 'package:flutter/material.dart';
@@ -21,6 +22,21 @@ class _Message {
   const _Message(this.moi, this.texte, [this.suggestions = const []]);
 }
 
+class _Discussion {
+  final Assistant assistant = Assistant();
+  final List<_Message> messages = [
+    const _Message(
+      false,
+      'Bonjour ! Dites-moi ce que vous avez relevé aujourd\'hui (par exemple « 230 œufs, 2 morts, 52 kg d\'aliment »), ou posez-moi une question sur ce lot.',
+      [
+        'Comment va mon lot ?',
+        'Quelles alertes ?',
+        'Combien d\'œufs cette semaine ?'
+      ],
+    ),
+  ];
+}
+
 class AssistantPage extends StatefulWidget {
   const AssistantPage({super.key});
 
@@ -29,20 +45,9 @@ class AssistantPage extends StatefulWidget {
 }
 
 class _AssistantPageState extends State<AssistantPage> {
-  final Assistant _assistant = Assistant();
   final _saisie = TextEditingController();
   final _defilement = ScrollController();
-  final List<_Message> _messages = [
-    const _Message(
-      false,
-      'Bonjour ! Dites-moi ce que vous avez relevé aujourd\'hui (par exemple « 230 œufs, 2 morts, 52 kg d\'aliment »), ou posez-moi une question sur votre lot.',
-      [
-        'Comment va mon lot ?',
-        'Quelles alertes ?',
-        'Combien d\'œufs cette semaine ?'
-      ],
-    ),
-  ];
+  final Map<int, _Discussion> _discussions = {};
 
   @override
   void initState() {
@@ -82,11 +87,13 @@ class _AssistantPageState extends State<AssistantPage> {
     if (t.isEmpty) return;
     _saisie.clear();
     final etat = context.read<AppState>();
-    final reponse = _assistant.repondre(t, etat.contexte);
+    final discussion = _discussion(etat);
+    final reponse = discussion.assistant.repondre(t, etat.contexte);
 
     setState(() {
-      _messages.add(_Message(true, t));
-      _messages.add(_Message(false, reponse.texte, reponse.suggestions));
+      discussion.messages.add(_Message(true, t));
+      discussion.messages
+          .add(_Message(false, reponse.texte, reponse.suggestions));
     });
     _descendre();
 
@@ -94,9 +101,54 @@ class _AssistantPageState extends State<AssistantPage> {
     if (confirmee != null) {
       final bilan = await _enregistrer(etat, confirmee);
       if (!mounted) return;
-      setState(() => _messages.add(_Message(false, bilan.$1, bilan.$2)));
+      setState(() => discussion.messages
+          .add(_Message(false, bilan.$1, bilan.$2)));
       _descendre();
     }
+  }
+
+  _Discussion _discussion(AppState etat) {
+    final cle = etat.courant?.id ?? -1;
+    return _discussions.putIfAbsent(cle, _Discussion.new);
+  }
+
+  Future<void> _changerLot(AppState etat, int id) async {
+    if (etat.courant?.id == id) return;
+    await etat.selectionnerElevage(id);
+    if (!mounted) return;
+    _saisie.clear();
+    setState(() {});
+    _descendre();
+  }
+
+  Future<void> _nouvelleDiscussion(AppState etat) async {
+    final nom = etat.courant?.nom ?? 'ce lot';
+    final confirmer = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Nouvelle discussion ?'),
+        content: Text(
+          'La conversation affichée pour « $nom » sera effacée. '
+          'Les données, alertes et suivis enregistrés ne seront pas modifiés.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Effacer la discussion'),
+          ),
+        ],
+      ),
+    );
+    if (confirmer != true || !mounted) return;
+
+    _saisie.clear();
+    setState(() {
+      _discussions[etat.courant?.id ?? -1] = _Discussion();
+    });
   }
 
   /// Enregistre une saisie, répartie entre les bâtiments, sans écraser
@@ -151,24 +203,108 @@ class _AssistantPageState extends State<AssistantPage> {
 
   @override
   Widget build(BuildContext context) {
+    final etat = context.watch<AppState>();
+    final discussion = _discussion(etat);
     final largeur = MediaQuery.of(context).size.width * 0.85;
     return Column(
       children: [
-        const Padding(
-          padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
-          child: TitrePage('Assistant'),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TitrePage(
+                'Assistant',
+                action: IconButton(
+                  tooltip: 'Nouvelle discussion pour ce lot',
+                  onPressed: () => _nouvelleDiscussion(etat),
+                  icon: const Icon(Icons.refresh_rounded),
+                ),
+              ),
+              const SizedBox(height: 6),
+              _selecteurLot(etat),
+            ],
+          ),
         ),
         Expanded(
           child: ListView.builder(
             controller: _defilement,
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-            itemCount: _messages.length,
-            itemBuilder: (_, i) =>
-                _bulle(_messages[i], largeur, i == _messages.length - 1),
+            itemCount: discussion.messages.length,
+            itemBuilder: (_, i) => _bulle(
+              discussion.messages[i],
+              largeur,
+              i == discussion.messages.length - 1,
+            ),
           ),
         ),
         _barreSaisie(),
       ],
+    );
+  }
+
+  Widget _selecteurLot(AppState etat) {
+    final lots = etat.elevagesEnCours;
+    final courant = etat.courant;
+    return PopupMenuButton<int>(
+      tooltip: 'Choisir le lot dont parle l\'assistant',
+      enabled: lots.length > 1,
+      onSelected: (id) => _changerLot(etat, id),
+      itemBuilder: (_) => [
+        for (final lot in lots)
+          PopupMenuItem<int>(
+            value: lot.id!,
+            child: Row(
+              children: [
+                Icon(
+                  lot.id == courant?.id
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_off,
+                  size: 18,
+                  color: Palette.vert,
+                ),
+                const SizedBox(width: 10),
+                Text(lot.nom),
+              ],
+            ),
+          ),
+      ],
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+        decoration: BoxDecoration(
+          color: Palette.vertPale,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: Palette.bord),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.layers_outlined, size: 16, color: Palette.vert),
+            const SizedBox(width: 7),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 220),
+              child: Text(
+                courant?.nom ?? 'Aucun lot sélectionné',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: Palette.vertFonce,
+                ),
+              ),
+            ),
+            if (lots.length > 1) ...[
+              const SizedBox(width: 3),
+              const Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 17,
+                color: Palette.vert,
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 
