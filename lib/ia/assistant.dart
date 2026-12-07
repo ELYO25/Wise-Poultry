@@ -37,6 +37,10 @@ class SaisieDetectee {
 
   /// Vrai si le message cite la date (« hier », « avant-hier »).
   final bool dateExplicite;
+
+  /// Vrai si l'éleveur donne le total des morts de la journée (« 5 morts
+  /// au total »). Sinon, les morts s'ajoutent à ceux déjà notés ce jour-là.
+  final bool mortsEnTotal;
   final int? nbOeufs;
   final int? nbMorts;
   final double? alimentKg;
@@ -47,6 +51,7 @@ class SaisieDetectee {
   const SaisieDetectee({
     required this.date,
     this.dateExplicite = false,
+    this.mortsEnTotal = false,
     this.nbOeufs,
     this.nbMorts,
     this.alimentKg,
@@ -78,6 +83,14 @@ class SaisieDetectee {
     final quand = n == 0 ? 'aujourd\'hui' : (n == 1 ? 'hier' : jourFr(date));
     return '${p.join(', ')} ($quand)';
   }
+}
+
+/// Morts à enregistrer pour une journée : ceux qui viennent d'être dictés
+/// ([nouveaux]) s'ajoutent à ceux déjà notés ce jour-là ([dejaNotes]),
+/// sauf si l'éleveur a donné le total de la journée.
+int cumulerMorts(SaisieDetectee s, int? nouveaux, int? dejaNotes) {
+  if (nouveaux == null) return dejaNotes ?? 0;
+  return s.mortsEnTotal ? nouveaux : nouveaux + (dejaNotes ?? 0);
 }
 
 /// Part d'une saisie attribuée à un bâtiment.
@@ -1470,7 +1483,10 @@ class Assistant {
     final attente = _enAttente;
     if (attente != null) {
       // « non, 650 œufs », « et 2 morts », « c'était hier » : on corrige.
-      if (saisie != null && (!saisie.vide || saisie.dateExplicite)) {
+      if (saisie != null &&
+          (!saisie.vide ||
+              saisie.dateExplicite ||
+              (saisie.mortsEnTotal && attente.nbMorts != null))) {
         return _proposerSaisie(_fusionner(attente, saisie), c, corrige: true);
       }
       if (!interrogatif && tok.any(_non.contains)) {
@@ -1637,6 +1653,8 @@ class Assistant {
       SaisieDetectee(
         date: b.dateExplicite ? b.date : a.date,
         dateExplicite: a.dateExplicite || b.dateExplicite,
+        mortsEnTotal:
+            b.mortsEnTotal || (b.nbMorts == null && a.mortsEnTotal),
         nbOeufs: b.nbOeufs ?? a.nbOeufs,
         nbMorts: b.nbMorts ?? a.nbMorts,
         alimentKg: b.alimentKg ?? a.alimentKg,
@@ -1666,16 +1684,29 @@ class Assistant {
       return refus(
           'J\'ai compris ${formaterMilliers(s.nbOeufs!)} œufs, mais il reste ${formaterMilliers(eff)} sujets : vérifiez le nombre et recommencez.');
     }
-    if (s.nbMorts != null && s.nbMorts! > eff) {
+    // Morts déjà notés ce jour-là : les nouveaux s'y ajoutent.
+    var deja = 0;
+    for (final j in c.serie) {
+      if (j.date == s.date) deja = j.nbMorts;
+    }
+    final vivants = s.mortsEnTotal ? eff + deja : eff;
+    if (s.nbMorts != null && s.nbMorts! > vivants) {
       return refus(
-          'J\'ai compris ${s.nbMorts} morts, mais il ne reste que ${formaterMilliers(eff)} sujets : vérifiez le nombre et recommencez.');
+          'J\'ai compris ${s.nbMorts} morts, mais il ne reste que ${formaterMilliers(vivants)} sujets : vérifiez le nombre et recommencez.');
+    }
+    var cumul = '';
+    if (s.nbMorts != null && deja > 0) {
+      final quand = s.date == jour(c.aujourdhui) ? 'aujourd\'hui' : 'ce jour-là';
+      cumul = s.mortsEnTotal
+          ? ' Ce total remplace les $deja mort${deja > 1 ? 's' : ''} déjà noté${deja > 1 ? 's' : ''} $quand.'
+          : ' Ces morts s\'ajoutent aux $deja déjà noté${deja > 1 ? 's' : ''} $quand, soit ${s.nbMorts! + deja} au total (si ${s.nbMorts} est le total du jour, dites « ${s.nbMorts} morts au total »).';
     }
     _enAttente = s;
     final multi = c.repartition.length > 1
         ? ' Elle sera répartie entre vos ${c.repartition.length} bâtiments selon leur effectif.'
         : '';
     return ReponseAssistant(
-      '${corrige ? 'J\'ai corrigé' : 'J\'ai compris'} : ${s.resume()}.$multi Je l\'enregistre ?',
+      '${corrige ? 'J\'ai corrigé' : 'J\'ai compris'} : ${s.resume()}.$cumul$multi Je l\'enregistre ?',
       suggestions: const ['Oui, enregistrer', 'Non, annuler'],
       intention: 'saisie',
       saisieAConfirmer: s,
@@ -1722,9 +1753,15 @@ class Assistant {
       }
     }
 
+    var total = mots.contains('total');
+    for (var i = 1; i < mots.length; i++) {
+      if (mots[i] == 'tout' && mots[i - 1] == 'en') total = true;
+    }
+
     return SaisieDetectee(
       date: ajouterJours(jour(DateTime.now()), -recul),
       dateExplicite: recul > 0,
+      mortsEnTotal: total,
       nbOeufs: entier(_Champ.oeufs),
       nbMorts: entier(_Champ.morts),
       alimentKg: mesure(_Champ.aliment),
@@ -1785,6 +1822,13 @@ class Assistant {
       b.write('\nDernier suivi (${jourFr(j.date)}) : ${p.join(', ')}.');
     } else {
       b.write('\nAucun suivi enregistré pour l\'instant.');
+    }
+    final pertes = c.serie.where((x) => x.nbMorts > 0).toList();
+    if (pertes.isNotEmpty) {
+      final recentes =
+          pertes.length > 5 ? pertes.sublist(pertes.length - 5) : pertes;
+      b.write(
+          '\n${pertes.length > 5 ? 'Dernières pertes' : 'Pertes'} : ${recentes.map((x) => '${x.nbMorts} mort${x.nbMorts > 1 ? 's' : ''} le ${dateFr(x.date)}').join(', ')}.');
     }
     final al = calculerAlertes(c)
         .where((a) => a.niveau != NiveauAlerte.info)

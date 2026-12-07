@@ -179,6 +179,46 @@ void main() {
     });
   });
 
+  group('Morts déjà notés le même jour', () {
+    // 2 morts déjà notés aujourd'hui.
+    final c = _lot(age: 100, morts: (a) => a == 100 ? 2 : 0);
+
+    test('les nouveaux morts s\'ajoutent au lieu de remplacer', () {
+      final r = Assistant().repondre('3 morts aujourd\'hui', c);
+      final s = r.saisieAConfirmer!;
+      expect(s.mortsEnTotal, isFalse);
+      expect(cumulerMorts(s, s.nbMorts, 2), 5);
+      expect(r.texte, contains('soit 5 au total'));
+    });
+
+    test('« au total » remplace le nombre du jour', () {
+      final a = Assistant();
+      final s = a.repondre('3 morts au total', c).saisieAConfirmer!;
+      expect(s.mortsEnTotal, isTrue);
+      expect(cumulerMorts(s, s.nbMorts, 2), 3);
+
+      // Précision donnée après coup, pendant la confirmation.
+      a.repondre('non', c);
+      a.repondre('4 morts', c);
+      final t = a.repondre('au total', c).saisieAConfirmer!;
+      expect([t.nbMorts, t.mortsEnTotal], [4, true]);
+    });
+
+    test('une saisie sans morts garde ceux déjà notés', () {
+      final s = Assistant().repondre('640 oeufs', _lot()).saisieAConfirmer!;
+      expect(cumulerMorts(s, null, 2), 2);
+    });
+
+    test('le résumé du lot liste les pertes par date', () {
+      final lot = _lot(age: 100, morts: (a) => a == 96 ? 3 : (a == 98 ? 1 : 0));
+      final texte = Assistant().repondre('Comment va mon lot ?', lot).texte;
+      expect(
+          texte,
+          contains('Pertes : 3 morts le ${dateFr(ajouterJours(_auj, -4))}, '
+              '1 mort le ${dateFr(ajouterJours(_auj, -2))}.'));
+    });
+  });
+
   group('Intentions', () {
     final c = _lot();
     String? intention(String m) => Assistant().repondre(m, c).intention;

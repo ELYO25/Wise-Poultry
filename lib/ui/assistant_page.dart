@@ -174,7 +174,7 @@ class _AssistantPageState extends State<AssistantPage> {
         alimentKg: p.alimentKg ?? e?.alimentKg,
         typeAliment: e?.typeAliment,
         eauLitres: p.eauLitres ?? e?.eauLitres,
-        nbMorts: p.nbMorts ?? e?.nbMorts ?? 0,
+        nbMorts: cumulerMorts(s, p.nbMorts, e?.nbMorts),
         nbOeufs: p.nbOeufs ?? e?.nbOeufs,
         temperatureC: p.temperatureC ?? e?.temperatureC,
         notes: e?.notes,
@@ -192,6 +192,10 @@ class _AssistantPageState extends State<AssistantPage> {
     final j = apres?.dernierJour;
     if (j != null && j.date == s.date && j.tauxPonte != null) {
       b.write(' Taux de ponte : ${formaterNombre(j.tauxPonte!, 0)} %.');
+    }
+    if (s.nbMorts != null && apres != null) {
+      b.write(
+          ' Effectif : ${formaterMilliers(apres.effectifActuel)} sujets sur ${formaterMilliers(apres.effectifInitial)}.');
     }
     final graves =
         etat.alertes.where((a) => a.niveau == NiveauAlerte.critique).toList();

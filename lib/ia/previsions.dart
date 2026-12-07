@@ -130,6 +130,10 @@ const _mois = [
 String jourFr(DateTime d) =>
     '${_jours[d.weekday - 1]} ${d.day} ${_mois[d.month - 1]}';
 
+/// « 07/12/2026 »
+String dateFr(DateTime d) =>
+    '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+
 String _signe(double v, [int dec = 1]) {
   final t = formaterNombre(v.abs(), dec);
   final nul = double.parse(t.replaceAll(',', '.')) == 0;
