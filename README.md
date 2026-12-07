@@ -1,17 +1,34 @@
-# akoho_assistant
+# Akoho Assistant
 
-A new Flutter project.
+Assistant d'élevage avicole 100 % hors ligne (poulets de chair et pondeuses) :
+suivi quotidien, alertes, prévisions, calendrier de vaccination, comptabilité
+et assistant conversationnel en français et en malgache.
 
-## Getting Started
+## Organisation
 
-This project is a starting point for a Flutter application.
+- `lib/data/` : modèles, base SQLite locale, état de l'application.
+- `lib/ia/` : moteurs « intelligents », en Dart pur, sans réseau ni modèle à
+  télécharger :
+  - `assistant.dart` : comprend les messages (intentions, saisie en langage
+    naturel comme « 230 œufs, 2 morts, 52 kg d'aliment ») ;
+  - `alertes.dart` : règles et détection d'anomalies, diagnostic par symptômes ;
+  - `previsions.dart` : ponte, besoins en aliment et en eau, marge, réforme ;
+  - `langage.dart` : racines des mots, synonymes, tolérance aux fautes de frappe.
+- `lib/ui/` : écrans. Les couleurs sont définies une seule fois, dans la classe
+  `Palette` de `lib/ui/widgets.dart`.
+- `assets/references.json` : normes hebdomadaires, vaccins et fiches maladies
+  tirés des guides d'élevage.
 
-A few resources to get you started if this is your first Flutter project:
+Les valeurs réglables des moteurs sont regroupées dans des classes dédiées :
+`SeuilsAlertes`, `ReglagesDiagnostic`, `ReglagesPonte`, `ReglagesAssistant`.
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## Commandes
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```powershell
+flutter pub get
+flutter run
+flutter test
+```
+
+`flutter test` exécute `test/ia_test.dart`, qui vérifie la compréhension des
+messages, le diagnostic, les prévisions et les alertes.

@@ -2,8 +2,10 @@
 // previsions.dart : prévisions statistiques 100 % hors ligne.
 //
 // Méthodes (aucun modèle téléchargé, tout tourne sur le téléphone) :
-//  - taux de ponte : lissage exponentiel de Holt à tendance amortie,
-//    avec fourchette à 95 % déduite des erreurs passées ;
+//  - taux de ponte : deux familles de modèles mises en concurrence sur
+//    l'historique du lot (voir prevoirPonte) : la courbe du guide recalée
+//    sur le lot (écart lissé, décalage en jours) et le lissage de Holt à
+//    tendance amortie ; fourchette à 95 % déduite des erreurs passées ;
 //  - besoins en aliment et en eau : normes du guide x effectif projeté ;
 //  - effectif : moyenne des pertes récentes ;
 //  - croissance : écart du poids mesuré à la courbe du guide ;
@@ -45,14 +47,16 @@ const Map<String, String> _accents = {
   'ñ': 'n',
 };
 
-final RegExp _alnum = RegExp(r'[a-z0-9]');
-
 /// Minuscules et sans accents (garde la ponctuation).
 String sansAccents(String s) {
   final b = StringBuffer();
   for (final r in s.toLowerCase().runes) {
-    final ch = String.fromCharCode(r);
-    b.write(_accents[ch] ?? ch);
+    if (r < 0x80) {
+      b.writeCharCode(r);
+    } else {
+      final ch = String.fromCharCode(r);
+      b.write(_accents[ch] ?? ch);
+    }
   }
   return b.toString();
 }
@@ -61,11 +65,19 @@ String sansAccents(String s) {
 /// « Perte d'appétit » -> « perte d appetit ».
 String normaliserTexte(String s) {
   final b = StringBuffer();
+  var espace = true; // évite les espaces en tête et les doublons
   for (final r in sansAccents(s).runes) {
-    final ch = String.fromCharCode(r);
-    b.write(_alnum.hasMatch(ch) ? ch : ' ');
+    final alnum = (r >= 0x61 && r <= 0x7A) || (r >= 0x30 && r <= 0x39);
+    if (alnum) {
+      b.writeCharCode(r);
+      espace = false;
+    } else if (!espace) {
+      b.writeCharCode(0x20);
+      espace = true;
+    }
   }
-  return b.toString().replaceAll(RegExp(r'\s+'), ' ').trim();
+  final t = b.toString();
+  return espace && t.isNotEmpty ? t.substring(0, t.length - 1) : t;
 }
 
 List<String> motsDe(String s) {
@@ -76,8 +88,16 @@ List<String> motsDe(String s) {
 // ---------------------------------------------------------------------
 // Formats français
 // ---------------------------------------------------------------------
-String formaterNombre(double v, [int decimales = 1]) =>
-    v.toStringAsFixed(decimales).replaceAll('.', ',');
+String formaterNombre(double v, [int decimales = 1]) {
+  final t = v.toStringAsFixed(decimales);
+  // Un petit nombre négatif arrondi à zéro ne doit pas s'afficher « -0 ».
+  final nul = t.startsWith('-') && double.parse(t) == 0;
+  return (nul ? t.substring(1) : t).replaceAll('.', ',');
+}
+
+/// Quantité lisible même quand elle est petite : « 0,46 », « 4,6 », « 46 ».
+String formaterQuantite(double v) =>
+    formaterNombre(v, v.abs() < 1 ? 2 : (v.abs() < 10 ? 1 : 0));
 
 /// 1240000 -> « 1 240 000 » (espaces insécables).
 String formaterMilliers(num v) {
@@ -110,8 +130,11 @@ const _mois = [
 String jourFr(DateTime d) =>
     '${_jours[d.weekday - 1]} ${d.day} ${_mois[d.month - 1]}';
 
-String _signe(double v, [int dec = 1]) =>
-    '${v >= 0 ? '+' : '−'}${formaterNombre(v.abs(), dec)}';
+String _signe(double v, [int dec = 1]) {
+  final t = formaterNombre(v.abs(), dec);
+  final nul = double.parse(t.replaceAll(',', '.')) == 0;
+  return '${v >= 0 || nul ? '+' : '−'}$t';
+}
 
 // ---------------------------------------------------------------------
 // Statistiques
@@ -135,6 +158,13 @@ double ecartType(List<double> v) {
     s += (x - m) * (x - m);
   }
   return math.sqrt(s / (v.length - 1));
+}
+
+double mediane(Iterable<double> v) {
+  final l = v.toList()..sort();
+  if (l.isEmpty) return 0;
+  final m = l.length ~/ 2;
+  return l.length.isOdd ? l[m] : (l[m - 1] + l[m]) / 2;
 }
 
 double? _moyenneOuNull(Iterable<double?> v) {
@@ -163,6 +193,11 @@ double? cibleTauxPonte(ContexteLot c, num semaine) {
   return null;
 }
 
+/// Taux de ponte cible (%) à un âge en jours : même courbe que
+/// [cibleTauxPonte], lue jour par jour (sans saut d'une semaine à l'autre).
+double? cibleTauxPonteAge(ContexteLot c, num ageJours) =>
+    cibleTauxPonte(c, (ageJours - 1) / 7 + 1);
+
 /// Poids cible (g) à un âge donné, interpolé jour par jour entre les
 /// poids de fin de semaine du guide.
 double? poidsCibleAge(ContexteLot c, int ageJours) {
@@ -185,7 +220,10 @@ class ResultatHolt {
   final List<double> bas; // fourchette à 95 %
   final List<double> haut;
   final double sigma; // écart-type des erreurs passées
-  const ResultatHolt(this.valeurs, this.bas, this.haut, this.sigma);
+  /// Modèle retenu : « holt » ou « guide » (courbe du guide recalée).
+  final String methode;
+  const ResultatHolt(this.valeurs, this.bas, this.haut, this.sigma,
+      [this.methode = 'holt']);
 }
 
 ResultatHolt? holt(
@@ -230,16 +268,395 @@ ResultatHolt? holt(
 }
 
 // ---------------------------------------------------------------------
+// Prévision du taux de ponte : sélection automatique du modèle
+// ---------------------------------------------------------------------
+/// Réglages de la prévision de ponte (valeurs prudentes, à ajuster ici).
+class ReglagesPonte {
+  /// Décalages testés entre le lot et la courbe du guide, en jours
+  /// (positif : le lot est en retard sur le guide).
+  static const List<int> decalages = [0, -3, 3, -7, 7, -14, 14];
+  static const List<double> lissages = [0.3, 0.6];
+
+  /// Variantes de prolongement de l'écart au guide : (part de l'écart
+  /// conservée d'un jour à l'autre, part de tendance suivie).
+  static const List<(double, double)> prolongements = [
+    (1.0, 0.0), // écart stable
+    (0.95, 0.0), // écart qui se résorbe
+    (1.0, 0.3), // écart qui se creuse ou se comble
+  ];
+
+  /// Amortissement de cette tendance d'un jour à l'autre.
+  static const double amortissement = 0.8;
+
+  /// Incertitude sur le calendrier du lot, en jours : un lot peut être en
+  /// avance ou en retard sur la courbe. Elle élargit la fourchette là où
+  /// la courbe varie vite (montée en ponte) et ne change rien au plateau.
+  static const double calendrierJours = 2;
+  static const double calendrierJoursParJour = 0.5;
+
+  /// Sans guide : part de la variation prévue ajoutée à la fourchette.
+  static const double incertitudeVariation = 0.5;
+
+  /// Horizon (jours) au-delà duquel le second avis n'est plus écouté.
+  static const int horizonSecondAvis = 14;
+
+  /// Un modèle ne remplace le modèle par défaut que s'il réduit l'erreur
+  /// passée d'au moins cette part.
+  static const double gainMinimal = 0.05;
+
+  /// Une erreur au-delà de ce nombre d'écarts habituels est écrêtée :
+  /// une journée mal saisie ne doit pas emporter la prévision.
+  static const double ecretage = 3;
+
+  /// Élargissement de la fourchette, pour compenser le choix du modèle
+  /// fait sur les mêmes données.
+  static const double prudence = 1.15;
+}
+
+/// Puissances et sommes de puissances d'un coefficient, tabulées pour
+/// les horizons courants (ces calculs reviennent des milliers de fois).
+class _Amorti {
+  _Amorti(double phi)
+      : puissance = List<double>.filled(_taille, 1),
+        cumul = List<double>.filled(_taille, 0) {
+    for (var h = 1; h < _taille; h++) {
+      puissance[h] = puissance[h - 1] * phi;
+      cumul[h] = cumul[h - 1] + puissance[h];
+    }
+  }
+
+  static const int _taille = 64;
+  final List<double> puissance; // phi^h
+  final List<double> cumul; // phi + phi² + … + phi^h
+
+  static int _borne(int h) => h < 0 ? 0 : (h >= _taille ? _taille - 1 : h);
+  double pow(int h) => puissance[_borne(h)];
+  double somme(int h) => cumul[_borne(h)];
+}
+
+final Map<double, _Amorti> _amortis = {};
+_Amorti _amorti(double phi) => _amortis[phi] ??= _Amorti(phi);
+
+class _Obs {
+  final int age;
+  final double y;
+  const _Obs(this.age, this.y);
+}
+
+/// Filtre récursif : avance d'une observation à la fois et sait prévoir
+/// à partir de son état courant.
+abstract class _Modele {
+  void demarrer(_Obs premier, _Obs second);
+  void integrer(_Obs o);
+  double prevoir(int ageCible);
+  String get nom;
+}
+
+/// Écrêtage d'une erreur d'après l'ampleur habituelle des erreurs passées.
+class _Ecreteur {
+  double _echelle = 0;
+  int _n = 0;
+
+  double passer(double e) {
+    var r = e;
+    if (_n >= 4) {
+      final borne = ReglagesPonte.ecretage * math.max(_echelle * 1.25, 1.0);
+      if (r > borne) r = borne;
+      if (r < -borne) r = -borne;
+    }
+    _echelle = _n == 0 ? e.abs() : 0.8 * _echelle + 0.2 * r.abs();
+    _n++;
+    return r;
+  }
+}
+
+/// Courbe du guide décalée de [decalage] jours ; l'écart du lot à cette
+/// courbe est lissé puis prolongé.
+class _ModeleGuide extends _Modele {
+  _ModeleGuide(this.cible, this.decalage, this.alpha, this.rho, this.beta)
+      : _garde = _amorti(rho),
+        _tendance = _amorti(ReglagesPonte.amortissement);
+  final _Amorti _garde;
+  final _Amorti _tendance;
+  final double Function(int age) cible;
+  final int decalage;
+  final double alpha;
+  final double rho;
+
+  /// Part de tendance suivie sur l'écart (0 : écart supposé stable).
+  final double beta;
+
+  double _ecart = 0;
+  double _pente = 0; // variation de l'écart par jour, amortie
+  int _age = 0;
+  final _Ecreteur _ecreteur = _Ecreteur();
+
+  @override
+  String get nom => 'guide';
+
+  @override
+  void demarrer(_Obs premier, _Obs second) {
+    _ecart = premier.y - cible(premier.age - decalage);
+    _age = premier.age;
+    integrer(second);
+  }
+
+  double _ecartPrevu(int h) {
+    final e = _ecart * _garde.pow(h);
+    return beta == 0 ? e : e + _tendance.somme(h) * _pente;
+  }
+
+  @override
+  void integrer(_Obs o) {
+    final h = math.max(1, o.age - _age);
+    final prevu = _ecartPrevu(h);
+    final e = o.y - cible(o.age - decalage) - prevu;
+    final nouveau = prevu + alpha * _ecreteur.passer(e);
+    if (beta > 0) {
+      _pente = beta * (nouveau - _ecart) / h +
+          (1 - beta) * _tendance.pow(h) * _pente;
+    }
+    _ecart = nouveau;
+    _age = o.age;
+  }
+
+  @override
+  double prevoir(int ageCible) =>
+      cible(ageCible - decalage) + _ecartPrevu(ageCible - _age);
+}
+
+/// Lissage de Holt à tendance amortie (sans référence au guide).
+class _ModeleHolt extends _Modele {
+  _ModeleHolt(this.alpha, this.beta, this.phi) : _amortissement = _amorti(phi);
+  final _Amorti _amortissement;
+  final double alpha;
+  final double beta;
+  final double phi;
+
+  double _niveau = 0;
+  double _pente = 0;
+  int _age = 0;
+  final _Ecreteur _ecreteur = _Ecreteur();
+
+  @override
+  String get nom => 'holt';
+
+  double _cumul(int h) => _amortissement.somme(h);
+
+  @override
+  void demarrer(_Obs premier, _Obs second) {
+    final jours = math.max(1, second.age - premier.age);
+    _niveau = second.y;
+    _pente = (second.y - premier.y) / jours;
+    _age = second.age;
+  }
+
+  @override
+  void integrer(_Obs o) {
+    final h = math.max(1, o.age - _age);
+    final prevu = _niveau + _cumul(h) * _pente;
+    final e = _ecreteur.passer(o.y - prevu);
+    final nouveau = prevu + alpha * e;
+    final amortie = _amortissement.pow(h) * _pente;
+    _pente = beta * (nouveau - _niveau) / h + (1 - beta) * amortie;
+    _niveau = nouveau;
+    _age = o.age;
+  }
+
+  @override
+  double prevoir(int ageCible) =>
+      _niveau + _cumul(math.max(1, ageCible - _age)) * _pente;
+}
+
+class _Essai {
+  final _Modele Function() creer;
+  double erreur = double.infinity; // erreur moyenne passée, à 1-7 jours
+  double sigma1 = 0; // écart-type des erreurs à 1 jour
+  double croissance = 0; // hausse de la variance par jour d'horizon
+  _Modele? etat; // modèle ayant intégré tout l'historique
+  _Essai(this.creer);
+}
+
+/// Rejoue l'historique : à chaque date passée, le modèle prévoit les 7
+/// observations suivantes, que l'on compare à ce qui a été mesuré.
+void _evaluer(_Essai e, List<_Obs> obs) {
+  final m = e.creer()..demarrer(obs[0], obs[1]);
+  final n = obs.length;
+  var somme = 0.0, poids = 0.0;
+  final carres = List<double>.filled(8, 0);
+  final nb = List<int>.filled(8, 0);
+  for (var k = 1; k < n; k++) {
+    if (k > 1) m.integrer(obs[k]);
+    if (k < 2) continue; // les premières prévisions ne sont pas notées
+    final recence = math.pow(0.93, n - 1 - k).toDouble();
+    for (var t = k + 1; t < n && t <= k + 7; t++) {
+      final h = obs[t].age - obs[k].age;
+      if (h > 10) break;
+      final err = (m.prevoir(obs[t].age) - obs[t].y).clamp(-100.0, 100.0);
+      somme += recence * err.abs();
+      poids += recence;
+      final i = h.clamp(1, 7).toInt();
+      carres[i] += err * err;
+      nb[i]++;
+    }
+  }
+  e.etat = m;
+  if (poids == 0) return;
+  e.erreur = somme / poids;
+  if (nb[1] > 0) e.sigma1 = math.sqrt(carres[1] / nb[1]);
+  // Croissance de la variance avec l'horizon : var(h) ≈ var(1) x (1 + k (h - 1)).
+  var k = 0.0, nk = 0;
+  final v1 = math.max(e.sigma1 * e.sigma1, 0.25);
+  for (var h = 3; h <= 7; h++) {
+    if (nb[h] < 3) continue;
+    k += (carres[h] / nb[h] / v1 - 1) / (h - 1);
+    nk++;
+  }
+  e.croissance = nk == 0 ? 0.15 : (k / nk).clamp(0.0, 1.0).toDouble();
+}
+
+/// Prévoit le taux de ponte (%) des [horizon] jours qui suivent le dernier
+/// suivi de [pts]. Renvoie null s'il y a moins de 5 jours de ponte saisis.
+///
+/// Deux familles de modèles sont rejouées sur l'historique du lot, et la
+/// plus juste est retenue :
+///  - « guide » : la courbe du guide, recalée sur le lot (écart lissé,
+///    décalage de quelques jours pour un lot précoce ou tardif) ;
+///  - « holt » : le lissage exponentiel à tendance amortie, pour un lot
+///    qui ne suit pas la forme du guide ou un type de lot sans courbe.
+ResultatHolt? prevoirPonte(ContexteLot c, List<SuiviJour> pts, int horizon) {
+  final obs = <_Obs>[
+    for (final j in pts)
+      if (j.tauxPonte != null) _Obs(j.ageJours, j.tauxPonte!.clamp(0.0, 100.0)),
+  ];
+  if (obs.length < 5 || horizon < 1) return null;
+
+  // Courbe du guide tabulée une fois (0 % avant l'entrée en ponte).
+  final avecGuide = c.normes.any((n) => n.tauxPonteCible != null);
+  final debut = obs.first.age - 16;
+  final table = <double>[];
+  if (avecGuide) {
+    final fin = obs.last.age + horizon + 16;
+    for (var a = debut; a <= fin; a++) {
+      table.add(cibleTauxPonteAge(c, a) ?? 0);
+    }
+  }
+  double cible(int age) => table[(age - debut).clamp(0, table.length - 1)];
+
+  final essais = <_Essai>[];
+  if (avecGuide) {
+    // Le premier essai est le modèle par défaut : guide sans décalage,
+    // écart stable.
+    for (final d in ReglagesPonte.decalages) {
+      for (final a in ReglagesPonte.lissages) {
+        for (final (r, b) in ReglagesPonte.prolongements) {
+          essais.add(_Essai(() => _ModeleGuide(cible, d, a, r, b)));
+        }
+      }
+    }
+  }
+  final premierHolt = essais.length;
+  for (final a in const [0.3, 0.5, 0.7]) {
+    for (final b in const [0.05, 0.2]) {
+      for (final p in const [0.85, 0.95]) {
+        essais.add(_Essai(() => _ModeleHolt(a, b, p)));
+      }
+    }
+  }
+  for (final e in essais) {
+    _evaluer(e, obs);
+  }
+
+  // Par défaut : guide (ou Holt moyen s'il n'y a pas de guide). Un autre
+  // modèle ne l'emporte que s'il a nettement mieux prévu le passé, et
+  // seulement quand l'historique est assez long pour en juger.
+  var choisi = essais[avecGuide ? 0 : premierHolt + 2];
+  if (obs.length >= 8) {
+    for (final e in essais) {
+      if (e.erreur < choisi.erreur * (1 - ReglagesPonte.gainMinimal)) {
+        choisi = e;
+      }
+    }
+  }
+
+  // Second avis : le meilleur modèle de l'autre famille, mélangé au
+  // premier selon leurs erreurs passées (deux avis valent mieux qu'un
+  // quand ils se valent).
+  _Essai? second;
+  if (avecGuide && obs.length >= 8) {
+    final guide = essais.indexOf(choisi) < premierHolt;
+    for (var i = guide ? premierHolt : 0;
+        i < (guide ? essais.length : premierHolt);
+        i++) {
+      if (second == null || essais[i].erreur < second.erreur) {
+        second = essais[i];
+      }
+    }
+  }
+  var part = 0.0; // poids du second avis
+  if (second != null && second.erreur.isFinite && choisi.erreur.isFinite) {
+    final a = 1 / math.pow(math.max(choisi.erreur, 0.1), 2);
+    final b = 1 / math.pow(math.max(second.erreur, 0.1), 2);
+    part = b / (a + b);
+    if (part < 0.15) part = 0;
+  }
+  // Le second avis s'efface avec l'horizon : à long terme, seule la
+  // forme de la courbe retenue compte.
+  double prevu(int age) {
+    final h = age - obs.last.age;
+    final p =
+        part * (1 - (h - 1) / ReglagesPonte.horizonSecondAvis).clamp(0.0, 1.0);
+    final v = choisi.etat!.prevoir(age);
+    return p == 0 ? v : (1 - p) * v + p * second!.etat!.prevoir(age);
+  }
+
+  final m = choisi.etat!;
+  final sigma = math.max(choisi.sigma1, 0.5) * ReglagesPonte.prudence;
+  final valeurs = <double>[];
+  final bas = <double>[];
+  final haut = <double>[];
+  final depart = prevu(obs.last.age);
+  for (var h = 1; h <= horizon; h++) {
+    final brut = prevu(obs.last.age + h);
+    final v = brut.clamp(0.0, 100.0).toDouble();
+    final bruit =
+        1.96 * sigma * math.sqrt(1 + choisi.croissance * math.min(h - 1, 29));
+    double calendrier;
+    if (avecGuide) {
+      final tau = (ReglagesPonte.calendrierJours +
+              ReglagesPonte.calendrierJoursParJour * math.min(h, 10))
+          .round();
+      final a = obs.last.age + h;
+      calendrier = (cible(a + tau) - cible(a - tau)) / 2;
+    } else {
+      calendrier = ReglagesPonte.incertitudeVariation * (brut - depart);
+    }
+    final marge = math.sqrt(bruit * bruit + calendrier * calendrier);
+    valeurs.add(v);
+    bas.add((v - marge).clamp(0.0, 100.0).toDouble());
+    haut.add((v + marge).clamp(0.0, 100.0).toDouble());
+  }
+  return ResultatHolt(valeurs, bas, haut, sigma, m.nom);
+}
+
+// ---------------------------------------------------------------------
 // Point d'entrée : toutes les prévisions du lot courant
 // ---------------------------------------------------------------------
-List<Prevision> calculerPrevisions(ContexteLot c) => [
+///
+/// Un ContexteLot ne change jamais après sa création : le résultat est
+/// gardé pour ce contexte, ce qui évite de tout recalculer à chaque
+/// question posée à l'assistant.
+List<Prevision> calculerPrevisions(ContexteLot c) =>
+    List.of(_previsionsCalculees[c] ??= List.unmodifiable([
       ..._sur(() => _ponte(c)),
       ..._sur(() => _besoins(c)),
       ..._sur(() => _effectif(c)),
       ..._sur(() => _croissance(c)),
       ..._sur(() => _rentabilite(c)),
       ..._sur(() => _reforme(c)),
-    ];
+    ]));
+
+final Expando<List<Prevision>> _previsionsCalculees = Expando();
 
 /// Une prévision qui échoue ne doit pas empêcher les autres.
 List<Prevision> _sur(List<Prevision> Function() f) {
@@ -249,6 +666,35 @@ List<Prevision> _sur(List<Prevision> Function() f) {
     return const [];
   }
 }
+
+/// Nombre de jours déjà écoulés entre le dernier relevé de ponte et
+/// aujourd'hui (aujourd'hui non compris : il reste à prévoir). Null si
+/// le relevé est trop ancien pour servir de base à une prévision.
+int? _joursSansPonte(ContexteLot c, DateTime dernierReleve) {
+  final retard = joursEntre(dernierReleve, c.aujourdhui);
+  if (retard > 21) return null;
+  return math.max(0, retard - 1);
+}
+
+/// Prévision de ponte du lot sur 30 jours à partir d'aujourd'hui, avec le
+/// nombre de jours déjà écoulés depuis le dernier relevé. Calculée une
+/// fois par contexte : la courbe à 7 jours et la marge à 30 jours
+/// partent de la même prévision.
+(ResultatHolt, int)? _ponteDuLot(ContexteLot c) {
+  final connu = _ponteCalculee[c];
+  if (connu != null) return connu.$1;
+  (ResultatHolt, int)? res;
+  final pts = _avecTaux(c, 28);
+  final saut = pts.isEmpty ? null : _joursSansPonte(c, pts.last.date);
+  if (saut != null) {
+    final h = prevoirPonte(c, pts, saut + 30);
+    if (h != null) res = (h, saut);
+  }
+  _ponteCalculee[c] = (res,);
+  return res;
+}
+
+final Expando<((ResultatHolt, int)?,)> _ponteCalculee = Expando();
 
 double _mortMoy(ContexteLot c) =>
     moyenne(c.serie.reversed.take(14).map((j) => j.nbMorts.toDouble()));
@@ -264,10 +710,11 @@ List<SuiviJour> _avecTaux(ContexteLot c, int max) {
 List<Prevision> _ponte(ContexteLot c) {
   if (c.elevage.typeProd != TypeProd.pondeuse) return const [];
   final pts = _avecTaux(c, 28);
-  final h = holt([for (final j in pts) j.tauxPonte!], 7);
-  if (h == null) return const [];
-
+  final lot = _ponteDuLot(c);
+  if (lot == null) return const [];
+  final (h, saut) = lot;
   final base = pts.last.date;
+
   final mort = _mortMoy(c);
   final histo = pts.length > 14 ? pts.sublist(pts.length - 14) : pts;
   final serie = <PointSerie>[
@@ -275,21 +722,26 @@ List<Prevision> _ponte(ContexteLot c) {
   ];
 
   var oeufs = 0.0, oBas = 0.0, oHaut = 0.0;
-  for (var i = 0; i < 7; i++) {
+  for (var i = 0; i < saut + 7; i++) {
     serie.add(PointSerie(ajouterJours(base, i + 1), h.valeurs[i],
         prevu: true, bas: h.bas[i], haut: h.haut[i]));
-    final eff = math.max(0.0, c.effectifActuel - mort * (i + 1));
+    if (i < saut) continue; // jour déjà passé : tracé, mais pas compté
+    final eff = math.max(0.0, c.effectifActuel - mort * (i - saut + 1));
     oeufs += h.valeurs[i] / 100 * eff;
     oBas += h.bas[i] / 100 * eff;
     oHaut += h.haut[i] / 100 * eff;
   }
 
-  final pente = (h.valeurs.last - h.valeurs.first) / 6;
+  final sept = h.valeurs.sublist(saut, saut + 7);
+  final pente = (sept.last - sept.first) / 6;
   final cible = cibleTauxPonte(c, c.semaine);
   final detail = StringBuffer('Tendance : ${_signe(pente)} point par jour.');
   if (cible != null) {
     detail.write(
         ' Cible du guide (semaine ${c.semaine}) : ${formaterNombre(cible, 0)} %.');
+  }
+  if (saut > 0) {
+    detail.write(' Dernier relevé de ponte : ${jourFr(base)}.');
   }
 
   return [
@@ -297,7 +749,7 @@ List<Prevision> _ponte(ContexteLot c) {
       code: 'ponte',
       titre: 'Taux de ponte prévu',
       unite: '%',
-      valeur: moyenne(h.valeurs),
+      valeur: moyenne(sept),
       detail: detail.toString(),
       serie: serie,
     ),
@@ -317,7 +769,10 @@ List<Prevision> _ponte(ContexteLot c) {
 // ---------------------------------------------------------------------
 List<Prevision> _besoins(ContexteLot c) {
   if (c.effectifActuel <= 0) return const [];
-  final base = c.dernierJour?.date ?? c.aujourdhui;
+  // Part d'aujourd'hui si le suivi du jour n'est pas encore saisi.
+  final hier = ajouterJours(c.aujourdhui, -1);
+  final dernier = c.dernierJour?.date;
+  final base = (dernier == null || dernier.isBefore(hier)) ? hier : dernier;
   final mort = _mortMoy(c);
   final recents =
       c.serie.length > 3 ? c.serie.sublist(c.serie.length - 3) : c.serie;
@@ -522,26 +977,27 @@ List<Prevision> _rentabilite(ContexteLot c) {
     ];
   }
 
-  final pts = _avecTaux(c, 28);
-  final h = holt([for (final j in pts) j.tauxPonte!], 30);
+  final lot = _ponteDuLot(c);
   final kgJour = _alimentKgJour(c);
-  if (h == null || kgJour == null) {
+  if (lot == null || kgJour == null) {
     return const [
       Prevision(
         code: 'marge',
         titre: titre,
         unite: 'Ar',
         detail:
-            'Pas assez de données de ponte et d\'aliment (5 jours minimum).',
+            'Pas assez de données récentes de ponte et d\'aliment (5 jours minimum).',
       ),
     ];
   }
 
+  final (h, saut) = lot;
   final mort = _mortMoy(c);
   var oeufs = 0.0;
   for (var i = 0; i < 30; i++) {
-    oeufs +=
-        h.valeurs[i] / 100 * math.max(0.0, c.effectifActuel - mort * (i + 1));
+    oeufs += h.valeurs[saut + i] /
+        100 *
+        math.max(0.0, c.effectifActuel - mort * (i + 1));
   }
   final produits = oeufs * pO;
   final cout = kgJour * 30 * pA;
@@ -579,11 +1035,26 @@ List<Prevision> _reforme(ContexteLot c) {
 
   final ecarts = <double>[];
   for (final j in obs) {
-    final cible = cibleTauxPonte(c, c.elevage.semaineLe(j.date));
+    final cible = cibleTauxPonteAge(c, j.ageJours);
     if (cible != null) ecarts.add(j.tauxPonte! - cible);
   }
   if (ecarts.isEmpty) return const [];
-  final decalage = moyenne(ecarts);
+  var decalage = moyenne(ecarts);
+
+  // La réforme se cherche après le pic de ponte : à la montée en ponte,
+  // un taux encore bas est normal et ne doit pas faire vendre les poules.
+  var pic = c.semaine;
+  var maxi = -1.0;
+  for (final n in c.normes) {
+    final t = n.tauxPonteCible;
+    if (t != null && t > maxi) {
+      maxi = t;
+      pic = n.semaine;
+    }
+  }
+  // Avant le pic, l'écart au guide reflète surtout la date d'entrée en
+  // ponte : il ne dit rien du niveau que le lot tiendra ensuite.
+  if (c.semaine < pic) decalage = 0;
 
   // Le guide conseille de réformer vers 60 % de ponte (72 à 76 semaines).
   var seuil = 60.0;
@@ -594,7 +1065,7 @@ List<Prevision> _reforme(ContexteLot c) {
     origine = 'seuil de rentabilité de l\'aliment';
   }
 
-  for (var w = c.semaine; w <= 120; w++) {
+  for (var w = math.max(c.semaine, pic); w <= 120; w++) {
     final cible = cibleTauxPonte(c, w);
     if (cible == null) break;
     if (cible + decalage <= seuil) {
@@ -607,8 +1078,8 @@ List<Prevision> _reforme(ContexteLot c) {
           unite: 'jours',
           valeur: jours.toDouble(),
           detail: jours == 0
-              ? 'La ponte est à ou sous le ${origine} (${formaterNombre(seuil, 0)} %) : la réforme est à envisager maintenant.'
-              : 'Vers ${jourFr(date)} (semaine $w), quand la ponte atteindra ${formaterNombre(seuil, 0)} % ($origine), en suivant la courbe du guide décalée de ${_signe(decalage, 0)} points.',
+              ? 'La ponte est à ou sous le $origine (${formaterNombre(seuil, 0)} %) : la réforme est à envisager maintenant.'
+              : 'Vers ${jourFr(date)} (semaine $w), quand la ponte atteindra ${formaterNombre(seuil, 0)} % ($origine), en suivant la courbe du guide${decalage.round() == 0 ? '' : ' décalée de ${_signe(decalage, 0)} points'}.',
         ),
       ];
     }

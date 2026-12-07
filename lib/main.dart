@@ -1,5 +1,6 @@
 // =====================================================================
-// main.dart : initialisation, thème Argon PRO, navigation à 5 onglets.
+// main.dart : initialisation, thème (palette de ui/widgets.dart),
+// navigation à 5 onglets.
 // Accueil · Lots · Suivi · Santé · Assistant (Finances s'ouvre depuis
 // l'Accueil). Tout fonctionne hors ligne : SQLite + moteurs de lib/ia/.
 // =====================================================================
@@ -39,7 +40,9 @@ class AkohoApp extends StatelessWidget {
     final scheme = ColorScheme.fromSeed(
       seedColor: Palette.vert,
       primary: Palette.vert,
-      secondary: Palette.violet,
+      secondary: Palette.accent,
+      tertiary: Palette.bleu,
+      error: Palette.critiqueTexte,
       surface: Colors.white,
     );
 
@@ -113,7 +116,7 @@ class AkohoApp extends StatelessWidget {
           hintStyle: const TextStyle(color: Palette.discret, fontSize: 14),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: Color(0xFFCAD1D7)),
+            borderSide: const BorderSide(color: Palette.bordChamp),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
@@ -121,7 +124,7 @@ class AkohoApp extends StatelessWidget {
           ),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: Color(0xFFCAD1D7)),
+            borderSide: const BorderSide(color: Palette.bordChamp),
           ),
         ),
         dividerTheme: const DividerThemeData(
@@ -178,7 +181,7 @@ class CoquePrincipale extends StatelessWidget {
             border: Border(top: BorderSide(color: Palette.bord)),
             boxShadow: [
               BoxShadow(
-                color: Color(0x0D32325D),
+                color: Color(0x0D1F2A37),
                 blurRadius: 16,
                 offset: Offset(0, -4),
               ),

@@ -1,5 +1,5 @@
 // =====================================================================
-// accueil_page.dart : tableau de bord intelligent (style Argon PRO).
+// accueil_page.dart : tableau de bord intelligent.
 // Résumé du jour, indicateurs, alertes, prévision, à venir, rentabilité
 // et saisie rapide envoyée à l'assistant.
 // =====================================================================
@@ -182,7 +182,7 @@ class _AccueilPageState extends State<AccueilPage> {
           decoration: BoxDecoration(
             color: Palette.succesPale,
             borderRadius: BorderRadius.circular(99),
-            border: Border.all(color: const Color(0xFFB8F0D8)),
+            border: Border.all(color: Palette.succesBord),
           ),
           child: const Row(
             mainAxisSize: MainAxisSize.min,
@@ -239,13 +239,13 @@ class _AccueilPageState extends State<AccueilPage> {
         width: double.infinity,
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          gradient: Palette.degradeArgon,
+          gradient: Palette.degradeMarque,
           borderRadius: BorderRadius.circular(16),
           boxShadow: const [
             BoxShadow(
-              color: Color(0x455E72E4),
-              blurRadius: 20,
-              offset: Offset(0, 8),
+              color: Palette.ombreMarque,
+              blurRadius: 16,
+              offset: Offset(0, 6),
             ),
           ],
         ),
@@ -326,6 +326,7 @@ class _AccueilPageState extends State<AccueilPage> {
     );
     final mortalite = CarteKpi(
       titre: 'Mortalité cumulée',
+      couleur: Palette.critique,
       valeur: '${formaterNombre(c.mortaliteCumPct)} %',
       detail: j == null
           ? null
@@ -337,6 +338,7 @@ class _AccueilPageState extends State<AccueilPage> {
       final cible = cibleTauxPonte(c, c.semaine);
       deuxieme = CarteKpi(
         titre: 'Taux de ponte',
+        couleur: Palette.accent,
         valeur: j?.tauxPonte == null
             ? '-'
             : '${formaterNombre(j!.tauxPonte!, 0)} %',
@@ -349,6 +351,7 @@ class _AccueilPageState extends State<AccueilPage> {
         titre: aujourdhui
             ? 'Œufs aujourd\'hui'
             : (j == null ? 'Œufs' : 'Œufs du ${jourCourt(j.date)}'),
+        couleur: Palette.bleu,
         valeur: j?.nbOeufs == null ? '-' : formaterMilliers(j!.nbOeufs!),
         detail: veille == null ? null : 'veille : ${formaterMilliers(veille)}',
       );
@@ -358,11 +361,13 @@ class _AccueilPageState extends State<AccueilPage> {
       final cible = m == null ? null : poidsCibleAge(c, m.ageJours);
       deuxieme = CarteKpi(
         titre: 'Poids moyen',
+        couleur: Palette.bleu,
         valeur: m == null ? '-' : '${formaterMilliers(m.poidsMoyenG!)} g',
         detail: cible == null ? null : 'guide : ${formaterMilliers(cible)} g',
       );
       troisieme = CarteKpi(
         titre: 'Aliment',
+        couleur: Palette.accent,
         valeur: j?.alimentKg == null
             ? '-'
             : '${formaterNombre(j!.alimentKg!, 0)} kg',

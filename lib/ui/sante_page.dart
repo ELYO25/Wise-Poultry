@@ -392,7 +392,8 @@ class _DiagnosticState extends State<_Diagnostic> {
   void _analyser() {
     FocusScope.of(context).unfocus();
     setState(() =>
-        _resultats = diagnostiquer(widget.c.maladies, _texte.text, max: 4));
+        _resultats = diagnostiquer(widget.c.maladies, _texte.text,
+            max: 4, ageJours: widget.c.ageJours));
   }
 
   @override
@@ -467,7 +468,10 @@ class _DiagnosticState extends State<_Diagnostic> {
                       minHeight: 6,
                     ),
                     const SizedBox(height: 8),
-                    Text('Signes reconnus : ${d.signes.join(', ')}',
+                    Text(
+                        d.signes.isEmpty
+                            ? 'Indices relevés dans la fiche de la maladie'
+                            : 'Signes reconnus : ${d.signes.join(', ')}',
                         style: const TextStyle(
                             fontSize: 13, color: Palette.discret)),
                     const SizedBox(height: 8),

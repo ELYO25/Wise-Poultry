@@ -1,5 +1,5 @@
 // =====================================================================
-// widgets.dart : palette Argon PRO, composants partagés et « signaux »
+// widgets.dart : palette de l'application, composants partagés et « signaux »
 // de navigation entre onglets. La courbe est dessinée avec un
 // CustomPainter : aucune dépendance de graphiques à maintenir.
 // =====================================================================
@@ -11,40 +11,64 @@ import '../data/models.dart';
 import '../ia/previsions.dart' show formaterNombre;
 
 // ---------------------------------------------------------------------
-// Palette Argon PRO (noms historiques conservés pour compatibilité)
+// Palette : vert d'élevage en couleur principale, ambre (œuf) et bleu en
+// accents, gris doux pour le reste. Chaque couleur a un rôle :
+//   vert   -> actions, navigation, mesures ;
+//   ambre  -> ponte, œufs, prévisions ;
+//   bleu   -> informations et rappels ;
+//   orange -> points d'attention ;  rouge -> alertes critiques.
 // ---------------------------------------------------------------------
 class Palette {
-  static const Color vert = Color(0xFF5E72E4); // Primaire Argon (Indigo)
-  static const Color vertFonce = Color(0xFF4355C4); // Primaire foncé
-  static const Color vertPale = Color(0xFFEEF1FD); // Indigo très pâle
-  static const Color violet = Color(0xFF825EE4); // Secondaire dégradé Argon
-  static const Color succes = Color(0xFF2DCE89); // Succès Argon (Émeraude)
-  static const Color succesPale = Color(0xFFE6FAF2);
-  static const Color succesTexte = Color(0xFF1AAE6F);
-  static const Color info = Color(0xFF11CDEF); // Info Argon (Cyan)
-  static const Color jaune = Color(0xFFFB6340); // Attention Argon (Corail)
-  static const Color jauneTexte = Color(0xFFC94422);
-  static const Color jauneBande = Color(0x33FB6340);
-  static const Color fond = Color(0xFFF8F9FE); // Fond écran Argon
-  static const Color encre = Color(0xFF32325D); // Texte principal Argon
-  static const Color discret = Color(0xFF8898AA); // Texte secondaire Argon
-  static const Color bord = Color(0xFFE9ECEF); // Bordure douce Argon
-  static const Color critiqueFond = Color(0xFFFEEBEF);
-  static const Color critiqueTexte = Color(0xFFC81E42); // Danger Argon
-  static const Color attentionFond = Color(0xFFFFF0EC);
-  static const Color attentionTexte = Color(0xFFC23E1B);
+  // Principale
+  static const Color vert = Color(0xFF1F7A63);
+  static const Color vertFonce = Color(0xFF155E4B);
+  static const Color vertPale = Color(0xFFE8F3EF);
 
-  static const LinearGradient degradeArgon = LinearGradient(
+  // Accents
+  static const Color accent = Color(0xFFD9882B); // ambre
+  static const Color accentPale = Color(0xFFFCF3E4);
+  static const Color accentTexte = Color(0xFF9A5B11);
+  static const Color bleu = Color(0xFF2F6FB7);
+  static const Color bleuPale = Color(0xFFEAF1FA);
+  static const Color bleuTexte = Color(0xFF1F4F87);
+  static const Color info = bleu;
+
+  // États
+  static const Color succes = Color(0xFF2E9E6B);
+  static const Color succesPale = Color(0xFFE7F5EE);
+  static const Color succesBord = Color(0xFFBFE3D0);
+  static const Color succesTexte = Color(0xFF1E7A50);
+  static const Color jaune = Color(0xFFE07B39); // attention (orange doux)
+  static const Color jauneTexte = Color(0xFFB8691C); // tracé des prévisions
+  static const Color jauneBande = Color(0x33D9882B); // fourchette
+  static const Color attentionFond = Color(0xFFFDF0E6);
+  static const Color attentionTexte = Color(0xFFA8501A);
+  static const Color critique = Color(0xFFD9483B);
+  static const Color critiqueFond = Color(0xFFFCEBE9);
+  static const Color critiqueTexte = Color(0xFFB3261E);
+
+  // Neutres
+  static const Color fond = Color(0xFFF6F7F5);
+  static const Color encre = Color(0xFF1F2A37);
+  static const Color discret = Color(0xFF6B7785);
+  static const Color bord = Color(0xFFE3E7EA);
+  static const Color bordChamp = Color(0xFFCBD2D9);
+
+  /// Dégradé discret de la carte « Résumé du jour » (vert vers sarcelle).
+  static const LinearGradient degradeMarque = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [vert, violet],
+    colors: [vert, Color(0xFF2A8C86)],
   );
+
+  /// Ombre portée sous les éléments de la couleur principale.
+  static const Color ombreMarque = Color(0x2E1F7A63);
 
   static const List<BoxShadow> ombreCarte = [
     BoxShadow(
-      color: Color(0x1232325D),
-      blurRadius: 18,
-      offset: Offset(0, 6),
+      color: Color(0x0F1F2A37),
+      blurRadius: 14,
+      offset: Offset(0, 4),
     ),
   ];
 }
@@ -170,11 +194,19 @@ class TitreSection extends StatelessWidget {
 }
 
 class CarteKpi extends StatelessWidget {
-  const CarteKpi(
-      {super.key, required this.titre, required this.valeur, this.detail});
+  const CarteKpi({
+    super.key,
+    required this.titre,
+    required this.valeur,
+    this.detail,
+    this.couleur = Palette.vert,
+  });
   final String titre;
   final String valeur;
   final String? detail;
+
+  /// Couleur de la pastille : distingue les indicateurs d'un coup d'œil.
+  final Color couleur;
 
   @override
   Widget build(BuildContext context) => Carte(
@@ -187,8 +219,8 @@ class CarteKpi extends StatelessWidget {
                 Container(
                   width: 8,
                   height: 8,
-                  decoration: const BoxDecoration(
-                    color: Palette.vert,
+                  decoration: BoxDecoration(
+                    color: couleur,
                     shape: BoxShape.circle,
                   ),
                 ),
@@ -261,11 +293,11 @@ class EtatVide extends StatelessWidget {
                   width: 64,
                   height: 64,
                   decoration: const BoxDecoration(
-                    gradient: Palette.degradeArgon,
+                    gradient: Palette.degradeMarque,
                     shape: BoxShape.circle,
                     boxShadow: [
                       BoxShadow(
-                        color: Color(0x385E72E4),
+                        color: Palette.ombreMarque,
                         blurRadius: 16,
                         offset: Offset(0, 6),
                       ),
@@ -363,7 +395,7 @@ class CarteAlerte extends StatelessWidget {
       NiveauAlerte.critique => (
           Palette.critiqueFond,
           Palette.critiqueTexte,
-          const Color(0xFFF5365C),
+          Palette.critique,
         ),
       NiveauAlerte.attention => (
           Palette.attentionFond,
@@ -371,9 +403,9 @@ class CarteAlerte extends StatelessWidget {
           Palette.jaune,
         ),
       NiveauAlerte.info => (
-          Palette.vertPale,
-          Palette.vertFonce,
-          Palette.vert,
+          Palette.bleuPale,
+          Palette.bleuTexte,
+          Palette.bleu,
         ),
     };
 
@@ -493,11 +525,15 @@ void afficherAlerte(BuildContext context, Alerte a) {
             ),
             Text(
               libelleNiveau(a.niveau).toUpperCase(),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 0.7,
-                color: Palette.vert,
+                color: switch (a.niveau) {
+                  NiveauAlerte.critique => Palette.critiqueTexte,
+                  NiveauAlerte.attention => Palette.attentionTexte,
+                  NiveauAlerte.info => Palette.bleuTexte,
+                },
               ),
             ),
             const SizedBox(height: 6),
@@ -689,7 +725,7 @@ class _CourbePainter extends CustomPainter {
           canvas,
           p,
           Paint()
-            ..color = Palette.succes
+            ..color = Palette.bleu
             ..style = PaintingStyle.stroke
             ..strokeWidth = 1.5);
       _texte(canvas, 'Cible ${formaterNombre(cible!, 0)} $unite'.trim(),
@@ -697,7 +733,7 @@ class _CourbePainter extends CustomPainter {
           style: const TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w700,
-              color: Palette.succesTexte),
+              color: Palette.bleuTexte),
           droite: true);
     }
 
