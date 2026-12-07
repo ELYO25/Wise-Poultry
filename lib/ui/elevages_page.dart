@@ -73,7 +73,7 @@ class ElevagesPage extends StatelessWidget {
           label: const Text('Nouveau lot'),
         ),
         const SizedBox(height: 24),
-        const TitreSection('Bâtiments'),
+        TitreSection('Bâtiments', key: cleBatiments),
         if (s.tranos.isEmpty)
           const Text('Aucun bâtiment. Ajoutez-en un avant de créer un lot.',
               style: TextStyle(color: Palette.discret)),

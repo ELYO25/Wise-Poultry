@@ -88,6 +88,26 @@ final ValueNotifier<String?> messagePourAssistant =
 
 void allerA(int onglet) => ongletActif.value = onglet;
 
+/// Ouvre l'onglet Santé sur un sous-onglet (voir [santeSousOnglet]).
+void allerASante(int sousOnglet) {
+  santeSousOnglet.value = sousOnglet;
+  allerA(3);
+}
+
+/// Repère de la section « Bâtiments » de l'onglet Lots.
+final GlobalKey cleBatiments = GlobalKey();
+
+/// Ouvre l'onglet Lots et fait défiler jusqu'aux bâtiments.
+void allerAuxBatiments() {
+  allerA(1);
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    final cible = cleBatiments.currentContext;
+    if (cible == null) return;
+    Scrollable.ensureVisible(cible,
+        duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+  });
+}
+
 // ---------------------------------------------------------------------
 // Utilitaires
 // ---------------------------------------------------------------------
@@ -596,8 +616,7 @@ void afficherAlerte(BuildContext context, Alerte a) {
                 child: FilledButton(
                   onPressed: () {
                     Navigator.pop(ctx);
-                    santeSousOnglet.value = 2;
-                    allerA(3);
+                    allerASante(2);
                   },
                   child: const Text('Lancer le diagnostic'),
                 ),

@@ -1,7 +1,8 @@
 // =====================================================================
 // accueil_page.dart : tableau de bord intelligent.
-// Résumé du jour, indicateurs, alertes, prévision, à venir, rentabilité
-// et saisie rapide envoyée à l'assistant.
+// Résumé du jour, indicateurs, modules (accès aux écrans absents de la
+// barre du bas), alertes, prévision, à venir, rentabilité et saisie
+// rapide envoyée à l'assistant.
 // =====================================================================
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -9,6 +10,7 @@ import 'package:provider/provider.dart';
 import '../data/app_state.dart';
 import '../data/models.dart';
 import '../ia/previsions.dart';
+import 'elevages_page.dart' show NouveauLotPage;
 import 'finances_page.dart';
 import 'widgets.dart';
 
@@ -70,6 +72,8 @@ class _AccueilPageState extends State<AccueilPage> {
           _resume(c, alertes),
           esp,
           ..._indicateurs(c),
+          esp,
+          _modules(context),
           esp,
           if (alertes.isNotEmpty) ...[
             TitreSection(nbGraves > 0 ? 'Alertes ($nbGraves)' : 'À prévoir'),
@@ -381,6 +385,74 @@ class _AccueilPageState extends State<AccueilPage> {
     ];
   }
 
+  // ----- Modules : écrans qui ne sont pas dans la barre du bas -----
+  Widget _modules(BuildContext context) {
+    void ouvrir(Widget page) => Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => page));
+
+    final modules = <Widget>[
+      _CarteModule(
+        icone: Icons.account_balance_wallet_outlined,
+        titre: 'Comptabilité',
+        detail: 'Achats, ventes, marge',
+        fond: Palette.vertPale,
+        couleur: Palette.vertFonce,
+        onTap: () => ouvrir(const FinancesPage()),
+      ),
+      _CarteModule(
+        icone: Icons.medical_services_outlined,
+        titre: 'Diagnostic',
+        detail: 'Maladie d\'après les signes',
+        fond: Palette.attentionFond,
+        couleur: Palette.attentionTexte,
+        onTap: () => allerASante(2),
+      ),
+      _CarteModule(
+        icone: Icons.menu_book_outlined,
+        titre: 'Fiches maladies',
+        detail: 'Symptômes et prévention',
+        fond: Palette.bleuPale,
+        couleur: Palette.bleuTexte,
+        onTap: () => allerASante(1),
+      ),
+      _CarteModule(
+        icone: Icons.event_available_outlined,
+        titre: 'Vaccins',
+        detail: 'Calendrier des soins',
+        fond: Palette.accentPale,
+        couleur: Palette.accentTexte,
+        onTap: () => allerASante(0),
+      ),
+      const _CarteModule(
+        icone: Icons.home_work_outlined,
+        titre: 'Bâtiments',
+        detail: 'Surfaces et occupation',
+        fond: Palette.bleuPale,
+        couleur: Palette.bleuTexte,
+        onTap: allerAuxBatiments,
+      ),
+      _CarteModule(
+        icone: Icons.add_circle_outline_rounded,
+        titre: 'Nouveau lot',
+        detail: 'Démarrer une bande',
+        fond: Palette.vertPale,
+        couleur: Palette.vertFonce,
+        onTap: () => ouvrir(const NouveauLotPage()),
+      ),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const TitreSection('Modules'),
+        for (var i = 0; i < modules.length; i += 2) ...[
+          if (i > 0) const SizedBox(height: 10),
+          _deux(modules[i], modules[i + 1]),
+        ],
+      ],
+    );
+  }
+
   // ----- Prévision -----
   Prevision? _p(List<Prevision> ps, String code) {
     for (final x in ps) {
@@ -497,10 +569,7 @@ class _AccueilPageState extends State<AccueilPage> {
     final prochains = planifies.take(3).toList();
 
     return Carte(
-      onTap: () {
-        santeSousOnglet.value = 0;
-        allerA(3);
-      },
+      onTap: () => allerASante(0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -692,6 +761,76 @@ class _AccueilPageState extends State<AccueilPage> {
               ],
             ),
           ],
+        ),
+      );
+}
+
+/// Carte d'accès à un écran qui n'est pas dans la barre du bas.
+class _CarteModule extends StatelessWidget {
+  const _CarteModule({
+    required this.icone,
+    required this.titre,
+    required this.detail,
+    required this.fond,
+    required this.couleur,
+    required this.onTap,
+  });
+
+  final IconData icone;
+  final String titre;
+  final String detail;
+  final Color fond;
+  final Color couleur;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        child: Carte(
+          onTap: onTap,
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: fond,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(icone, size: 21, color: couleur),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      titre,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                        color: Palette.encre,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      detail,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: Palette.discret,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       );
 }

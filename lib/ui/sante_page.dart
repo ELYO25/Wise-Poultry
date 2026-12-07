@@ -26,6 +26,13 @@ class _SantePageState extends State<SantePage>
   void initState() {
     super.initState();
     santeSousOnglet.addListener(_aller);
+    _onglets.addListener(_suivre);
+  }
+
+  /// Garde le signal à jour quand l'éleveur change d'onglet à la main :
+  /// sans cela, redemander le même sous-onglet ne ferait rien.
+  void _suivre() {
+    if (!_onglets.indexIsChanging) santeSousOnglet.value = _onglets.index;
   }
 
   void _aller() =>
