@@ -192,6 +192,7 @@ class AppState extends ChangeNotifier {
     required String libelle,
     required double prixUnitaire,
     required double quantite,
+    int? nombreVolailles,
     DateTime? date,
   }) =>
       _ok(() async {
@@ -204,6 +205,7 @@ class AppState extends ChangeNotifier {
             libelle: libelle.trim(),
             prixUnitaire: prixUnitaire,
             quantite: quantite,
+            nombreVolailles: nombreVolailles,
             dateLigne: jour(date ?? DateTime.now()),
           ),
         );
@@ -282,22 +284,68 @@ class AppState extends ChangeNotifier {
       0,
       (s, r) => s + r.effectifInitial,
     );
-    final morts = serie.fold<int>(0, (s, j) => s + j.nbMorts);
-
-    _effectifsTrano = await _db.effectifs(id);
+    final lignes = await _db.lignes(id);
+    final effectifVendu = lignes.fold<int>(
+      0,
+      (s, l) => s + (l.nombreVolailles ?? 0),
+    );
+    _effectifsTrano =
+        _repartirVentes(await _db.effectifs(id), effectifVendu);
     _contexte = ContexteLot(
       aujourdhui: jour(DateTime.now()),
       elevage: lot,
       repartition: repartition,
       effectifInitial: effectifInitial,
-      effectifActuel: effectifInitial - morts,
+      effectifActuel:
+          _effectifsTrano.values.fold<int>(0, (s, effectif) => s + effectif),
+      effectifVendu: effectifVendu,
       serie: serie,
       vaccinations: await _db.vaccinations(id),
-      lignes: await _db.lignes(id),
+      lignes: lignes,
       normes: await _db.normes(lot.typeProd),
       maladies: await _db.maladies(),
     );
     _recalculerIA();
+  }
+
+  Map<int, int> _repartirVentes(Map<int, int> effectifs, int vendus) {
+    final disponibles = effectifs.values.fold<int>(0, (s, n) => s + n);
+    if (vendus == 0) return effectifs;
+    if (vendus > disponibles) {
+      throw StateError('Les ventes dépassent l’effectif disponible.');
+    }
+
+    final parts = [
+      for (final entree in effectifs.entries)
+        (
+          id: entree.key,
+          effectif: entree.value,
+          vendu: vendus * entree.value ~/ disponibles,
+          reste: vendus * entree.value % disponibles,
+        ),
+    ];
+    var restant = vendus - parts.fold<int>(0, (s, p) => s + p.vendu);
+    final ordre = [...parts]
+      ..sort((a, b) {
+        final parReste = b.reste.compareTo(a.reste);
+        return parReste != 0 ? parReste : a.id.compareTo(b.id);
+      });
+    final ajouts = <int, int>{};
+    for (final part in ordre) {
+      if (restant == 0) break;
+      if (part.vendu < part.effectif) {
+        ajouts[part.id] = 1;
+        restant--;
+      }
+    }
+    if (restant != 0) {
+      throw StateError('Impossible de répartir les volailles vendues.');
+    }
+
+    return {
+      for (final part in parts)
+        part.id: part.effectif - part.vendu - (ajouts[part.id] ?? 0),
+    };
   }
 
   /// Une panne d'un moteur IA ne doit jamais bloquer l'application.

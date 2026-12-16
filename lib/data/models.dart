@@ -538,6 +538,7 @@ class LigneCompta {
   final String libelle;
   final double prixUnitaire;
   final double quantite;
+  final int? nombreVolailles;
   final DateTime dateLigne;
 
   const LigneCompta({
@@ -547,6 +548,7 @@ class LigneCompta {
     required this.libelle,
     required this.prixUnitaire,
     required this.quantite,
+    this.nombreVolailles,
     required this.dateLigne,
   });
 
@@ -559,6 +561,7 @@ class LigneCompta {
         'libelle': libelle,
         'prix_unitaire': prixUnitaire,
         'quantite': quantite,
+        'nombre_sujets': nombreVolailles,
         'date_ligne': dateIso(dateLigne),
       };
 
@@ -569,6 +572,7 @@ class LigneCompta {
         libelle: m['libelle'] as String,
         prixUnitaire: _dbl(m['prix_unitaire'])!,
         quantite: _dbl(m['quantite'])!,
+        nombreVolailles: _int(m['nombre_sujets']),
         dateLigne: parseDate(m['date_ligne'] as String),
       );
 }
@@ -652,6 +656,7 @@ class ContexteLot {
   final List<ElevageTrano> repartition;
   final int effectifInitial;
   final int effectifActuel;
+  final int effectifVendu;
   final List<SuiviJour> serie; // triée par date croissante
   final List<Vaccination> vaccinations;
   final List<LigneCompta> lignes;
@@ -664,6 +669,7 @@ class ContexteLot {
     required this.repartition,
     required this.effectifInitial,
     required this.effectifActuel,
+    this.effectifVendu = 0,
     required this.serie,
     required this.vaccinations,
     required this.lignes,
@@ -680,9 +686,11 @@ class ContexteLot {
   double get densiteM2 =>
       surfaceTotaleM2 > 0 ? effectifActuel / surfaceTotaleM2 : 0;
 
+  int get effectifMort => effectifInitial - effectifActuel - effectifVendu;
+
   double get mortaliteCumPct => effectifInitial == 0
       ? 0
-      : (effectifInitial - effectifActuel) / effectifInitial * 100;
+      : effectifMort / effectifInitial * 100;
 
   SuiviJour? get dernierJour => serie.isEmpty ? null : serie.last;
 

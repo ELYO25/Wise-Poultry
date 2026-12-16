@@ -2002,7 +2002,7 @@ class Assistant {
         .where((x) => !x.date.isBefore(debut))
         .fold<int>(0, (s, x) => s + x.nbMorts);
     final b = StringBuffer(
-        '${formaterMilliers(c.effectifInitial - c.effectifActuel)} sujets perdus depuis l\'arrivée (${formaterNombre(c.mortaliteCumPct)} %).');
+        '${formaterMilliers(c.effectifMort)} sujets morts depuis l\'arrivée (${formaterNombre(c.mortaliteCumPct)} %).');
     if (j != null) {
       b.write(
           '\nDernier suivi (${jourFr(j.date)}) : ${j.nbMorts} mort${j.nbMorts > 1 ? 's' : ''}. Sur les 7 derniers jours : $sept.');

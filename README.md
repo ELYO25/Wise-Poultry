@@ -4,10 +4,12 @@ Assistant d'élevage avicole 100 % hors ligne (poulets de chair et pondeuses) :
 suivi quotidien, alertes, prévisions, calendrier de vaccination, comptabilité
 et assistant conversationnel en français et en malgache.
 
-Dans l'onglet « Compta », choisissez « Poulets de chair (kg) » ou
-« Poules réformées (kg) » pour saisir le prix par kilogramme et le poids total
-vendu, grammes compris : par exemple, 2,89 kg à 11 000 Ar/kg donnent
-31 790 Ar. Les ventes à l'unité restent possibles.
+Dans l'onglet « Compta », choisissez « Poulets de chair (kg) », « Pondeuses
+(kg) » ou « Poules réformées (kg) » pour saisir le prix par kilogramme, le
+poids total vendu (grammes compris) et le nombre de volailles. Par exemple,
+2,89 kg à 11 000 Ar/kg donnent 31 790 Ar. Le nombre vendu est conservé dans la
+comptabilité et déduit de l'effectif disponible du lot. Les ventes à l'unité
+restent possibles.
 
 ## Organisation
 

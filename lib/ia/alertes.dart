@@ -230,7 +230,7 @@ List<Alerte> _mortalite(ContexteLot c) {
             ? NiveauAlerte.critique
             : NiveauAlerte.attention,
         'Mortalité cumulée : ${_f(cum)} %',
-        '${formaterMilliers(c.effectifInitial - c.effectifActuel)} sujets perdus depuis l\'arrivée.',
+        '${formaterMilliers(c.effectifMort)} sujets morts depuis l\'arrivée.',
         'Revoyez l\'hygiène, l\'eau, l\'aliment et le calendrier de vaccination.',
       ));
     }

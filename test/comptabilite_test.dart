@@ -24,7 +24,10 @@ class _EtatTest extends AppState {
         ),
         repartition: const [],
         effectifInitial: 100,
-        effectifActuel: 100,
+        effectifActuel:
+            100 - lignes.fold<int>(0, (s, l) => s + (l.nombreVolailles ?? 0)),
+        effectifVendu:
+            lignes.fold<int>(0, (s, l) => s + (l.nombreVolailles ?? 0)),
         serie: const [],
         vaccinations: const [],
         lignes: lignes,
@@ -38,6 +41,7 @@ class _EtatTest extends AppState {
     required String libelle,
     required double prixUnitaire,
     required double quantite,
+    int? nombreVolailles,
     DateTime? date,
   }) async {
     lignes.add(LigneCompta(
@@ -46,6 +50,7 @@ class _EtatTest extends AppState {
       libelle: libelle,
       prixUnitaire: prixUnitaire,
       quantite: quantite,
+      nombreVolailles: nombreVolailles,
       dateLigne: date!,
     ));
     notifyListeners();
@@ -55,10 +60,10 @@ class _EtatTest extends AppState {
 
 void main() {
   for (final cas in [
-    (TypeProd.chair, 'Poulets de chair (kg)', '2,89', 2.89, 31790.0,
-        '31\u00a0790'),
-    (TypeProd.pondeuse, 'Poules réformées (kg)', '1,005', 1.005, 11055.0,
-        '11\u00a0055'),
+    (TypeProd.chair, 'Poulets de chair (kg)', '2,89', 2.89, '2', 2, 98,
+        31790.0, '31\u00a0790'),
+    (TypeProd.pondeuse, 'Pondeuses (kg)', '1,005', 1.005, '3', 3, 97,
+        11055.0, '11\u00a0055'),
   ]) {
     testWidgets('enregistre ${cas.$2} avec les grammes', (tester) async {
       final etat = _EtatTest(cas.$1);
@@ -77,8 +82,10 @@ void main() {
           find.widgetWithText(TextField, 'Prix par kg'), '11000');
       await tester.enterText(
           find.widgetWithText(TextField, 'Poids total'), cas.$3);
+      await tester.enterText(
+          find.widgetWithText(TextField, 'Nombre de volailles'), cas.$5);
       await tester.pump();
-      expect(find.text('Montant : ${cas.$6} Ar'), findsOneWidget);
+      expect(find.text('Montant : ${cas.$9} Ar'), findsOneWidget);
 
       await tester.ensureVisible(find.text('Enregistrer'));
       await tester.tap(find.text('Enregistrer'));
@@ -86,12 +93,45 @@ void main() {
 
       final ligne = etat.lignes.single;
       expect(ligne.quantite, cas.$4);
-      expect(ligne.montant, closeTo(cas.$5, 0.001));
-      expect(LigneCompta.fromMap(ligne.toMap()).quantite, cas.$4);
+      expect(ligne.nombreVolailles, cas.$6);
+      expect(ligne.montant, closeTo(cas.$8, 0.001));
+      final restauree = LigneCompta.fromMap(ligne.toMap());
+      expect(restauree.quantite, cas.$4);
+      expect(restauree.nombreVolailles, cas.$6);
       expect(find.textContaining('${cas.$3} ×'), findsOneWidget);
-      expect(etat.contexte.bilan.totalProduits, closeTo(cas.$5, 0.001));
+      expect(find.text('${cas.$6} volailles vendues'), findsOneWidget);
+      expect(etat.contexte.effectifActuel, cas.$7);
+      expect(etat.contexte.mortaliteCumPct, 0);
+      expect(etat.contexte.bilan.totalProduits, closeTo(cas.$8, 0.001));
     });
   }
+
+  testWidgets('exige le nombre de volailles pour une vente au poids',
+      (tester) async {
+    final etat = _EtatTest(TypeProd.chair);
+    await tester.pumpWidget(ChangeNotifierProvider<AppState>.value(
+      value: etat,
+      child: const MaterialApp(home: FinancesPage()),
+    ));
+
+    await tester.tap(find.text('Ajouter'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Vente'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Poulets de chair (kg)'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Prix par kg'), '11000');
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Poids total'), '2,89');
+    await tester.ensureVisible(find.text('Enregistrer'));
+    await tester.tap(find.text('Enregistrer'));
+    await tester.pumpAndSettle();
+
+    expect(etat.lignes, isEmpty);
+    expect(find.text('Indiquez un nombre entier de volailles vendues.'),
+        findsOneWidget);
+  });
 
   testWidgets('la comptabilité est accessible depuis la barre du bas',
       (tester) async {

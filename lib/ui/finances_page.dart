@@ -102,7 +102,9 @@ class FinancesPage extends StatelessWidget {
         const TitreSection('Écritures'),
         if (c.lignes.isEmpty)
           const Text(
-            'Aucune écriture. Ajoutez vos achats (poussins, aliment, vaccins, litière, électricité, main-d\'œuvre) et vos ventes (œufs, poulets, poules réformées, fumier).',
+            'Aucune écriture. Ajoutez vos achats (poussins, aliment, vaccins, '
+            'litière, électricité, main-d\'œuvre) et vos ventes (œufs, poulets, '
+            'pondeuses, poules réformées, fumier).',
             style: TextStyle(color: Palette.discret),
           ),
         for (final l in c.lignes)
@@ -120,10 +122,18 @@ class FinancesPage extends StatelessWidget {
                             style:
                                 const TextStyle(fontWeight: FontWeight.w700)),
                         Text(
-                          '${jourFr(l.dateLigne)} · ${_quantiteAffichee(l.quantite)} × ${formaterMilliers(l.prixUnitaire)} Ar',
+                          '${jourFr(l.dateLigne)} · ${_quantiteAffichee(l.quantite)}'
+                          '${l.libelle.endsWith('(kg)') ? ' kg × ${formaterMilliers(l.prixUnitaire)} Ar/kg' : ' × ${formaterMilliers(l.prixUnitaire)} Ar'}',
                           style: const TextStyle(
                               fontSize: 12.5, color: Palette.discret),
                         ),
+                        if (l.nombreVolailles != null)
+                          Text(
+                            '${l.nombreVolailles} volaille${l.nombreVolailles == 1 ? '' : 's'} '
+                            'vendue${l.nombreVolailles == 1 ? '' : 's'}',
+                            style: const TextStyle(
+                                fontSize: 12.5, color: Palette.discret),
+                          ),
                       ],
                     ),
                   ),
@@ -210,6 +220,7 @@ class _FormulaireLigneState extends State<_FormulaireLigne> {
   final _libelle = TextEditingController();
   final _prix = TextEditingController();
   final _quantite = TextEditingController();
+  final _nombreVolailles = TextEditingController();
   TypeLigne _type = TypeLigne.charge;
   DateTime _date = jour(DateTime.now());
 
@@ -227,10 +238,12 @@ class _FormulaireLigneState extends State<_FormulaireLigne> {
     'Main-d\'œuvre',
   ];
   static const _pouletsKg = 'Poulets de chair (kg)';
+  static const _pondeusesKg = 'Pondeuses (kg)';
   static const _poulesKg = 'Poules réformées (kg)';
   static const _produits = [
     'Œufs',
     _pouletsKg,
+    _pondeusesKg,
     _poulesKg,
     'Poules réformées',
     'Fumier',
@@ -239,13 +252,24 @@ class _FormulaireLigneState extends State<_FormulaireLigne> {
   bool get _venteAuPoids =>
       _type == TypeLigne.produit &&
       (_libelle.text.trim() == _pouletsKg ||
+          _libelle.text.trim() == _pondeusesKg ||
           _libelle.text.trim() == _poulesKg);
+
+  bool get _venteDeVolailles {
+    if (_type != TypeLigne.produit) return false;
+    final libelle = normaliserTexte(_libelle.text);
+    return libelle.contains('poulet') ||
+        libelle.contains('pondeuse') ||
+        libelle.contains('poule') ||
+        libelle.contains('volaille');
+  }
 
   @override
   void dispose() {
     _libelle.dispose();
     _prix.dispose();
     _quantite.dispose();
+    _nombreVolailles.dispose();
     super.dispose();
   }
 
@@ -253,6 +277,9 @@ class _FormulaireLigneState extends State<_FormulaireLigne> {
     final l = normaliserTexte(_libelle.text);
     if (_venteAuPoids) {
       return 'Saisissez le prix pour 1 kg et le poids total vendu en kg (ex. 2,89 kg).';
+    }
+    if (_venteDeVolailles) {
+      return 'La quantité correspond au nombre de volailles vendues.';
     }
     if (l.contains('oeuf'))
       return 'Prix d\'un œuf, quantité = nombre d\'œufs. L\'IA s\'en sert pour estimer la marge.';
@@ -265,9 +292,27 @@ class _FormulaireLigneState extends State<_FormulaireLigne> {
   Future<void> _valider() async {
     final prix = lireNombre(_prix);
     final quantite = lireNombre(_quantite);
+    final nombreVolailles = _venteAuPoids
+        ? lireNombre(_nombreVolailles)
+        : _venteDeVolailles
+            ? quantite
+            : null;
     if (_libelle.text.trim().isEmpty || prix == null || quantite == null) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
           content: Text('Renseignez le libellé, le prix et la quantité.')));
+      return;
+    }
+    if (_venteAuPoids && quantite <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Le poids total doit être supérieur à zéro.')));
+      return;
+    }
+    if (_venteDeVolailles &&
+        (nombreVolailles == null ||
+            nombreVolailles <= 0 ||
+            nombreVolailles != nombreVolailles.roundToDouble())) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Indiquez un nombre entier de volailles vendues.')));
       return;
     }
     final ok = await context.read<AppState>().ajouterLigne(
@@ -275,6 +320,7 @@ class _FormulaireLigneState extends State<_FormulaireLigne> {
           libelle: _libelle.text,
           prixUnitaire: prix,
           quantite: quantite,
+          nombreVolailles: nombreVolailles?.toInt(),
           date: _date,
         );
     if (ok && mounted) Navigator.pop(context);
@@ -286,6 +332,8 @@ class _FormulaireLigneState extends State<_FormulaireLigne> {
     final prix = lireNombre(_prix);
     final quantite = lireNombre(_quantite);
     final montant = (prix != null && quantite != null) ? prix * quantite : null;
+    final effectifDisponible =
+        context.watch<AppState>().contexte?.effectifActuel;
 
     return SafeArea(
       child: SingleChildScrollView(
@@ -307,6 +355,7 @@ class _FormulaireLigneState extends State<_FormulaireLigne> {
               onSelectionChanged: (v) => setState(() {
                 _type = v.first;
                 _libelle.clear();
+                _nombreVolailles.clear();
               }),
             ),
             const SizedBox(height: 12),
@@ -317,14 +366,19 @@ class _FormulaireLigneState extends State<_FormulaireLigne> {
                 for (final s in suggestions)
                   ActionChip(
                     label: Text(s),
-                    onPressed: () => setState(() => _libelle.text = s),
+                    onPressed: () => setState(() {
+                      _libelle.text = s;
+                      _nombreVolailles.clear();
+                    }),
                   ),
               ],
             ),
             const SizedBox(height: 12),
             TextField(
               controller: _libelle,
-              onChanged: (_) => setState(() {}),
+              onChanged: (_) => setState(() {
+                if (!_venteDeVolailles) _nombreVolailles.clear();
+              }),
               textCapitalization: TextCapitalization.sentences,
               decoration: InputDecoration(
                 labelText: 'Libellé',
@@ -343,9 +397,11 @@ class _FormulaireLigneState extends State<_FormulaireLigne> {
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
                     decoration: InputDecoration(
-                        labelText: _venteAuPoids ? 'Prix par kg' : 'Prix unitaire',
-                        suffixText: _venteAuPoids ? 'Ar/kg' : 'Ar',
-                        border: const OutlineInputBorder()),
+                      labelText:
+                          _venteAuPoids ? 'Prix par kg' : 'Prix unitaire',
+                      suffixText: _venteAuPoids ? 'Ar/kg' : 'Ar',
+                      border: const OutlineInputBorder(),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -356,13 +412,29 @@ class _FormulaireLigneState extends State<_FormulaireLigne> {
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
                     decoration: InputDecoration(
-                        labelText: _venteAuPoids ? 'Poids total' : 'Quantité',
-                        suffixText: _venteAuPoids ? 'kg' : null,
-                        border: const OutlineInputBorder()),
+                      labelText: _venteAuPoids ? 'Poids total' : 'Quantité',
+                      suffixText: _venteAuPoids ? 'kg' : null,
+                      border: const OutlineInputBorder(),
+                    ),
                   ),
                 ),
               ],
             ),
+            if (_venteAuPoids) ...[
+              const SizedBox(height: 10),
+              TextField(
+                controller: _nombreVolailles,
+                onChanged: (_) => setState(() {}),
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: 'Nombre de volailles',
+                  helperText: effectifDisponible == null
+                      ? null
+                      : 'Effectif disponible : $effectifDisponible',
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+            ],
             const SizedBox(height: 10),
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(

@@ -53,11 +53,16 @@ class AppDatabase {
   Future<Database> _ouvrir() async {
     return openDatabase(
       await chemin,
-      version: 1,
+      version: 2,
       onConfigure: (d) async => d.execute('PRAGMA foreign_keys = ON'),
       onCreate: (d, version) => _creerSchema(d),
       onUpgrade: (d, ancienne, nouvelle) async {
-        // Migrations futures : if (ancienne < 2) { ... }
+        if (ancienne < 2) {
+          await d.execute('''
+ALTER TABLE ligne_comptable
+ADD COLUMN nombre_sujets INTEGER
+CHECK (nombre_sujets IS NULL OR nombre_sujets > 0)''');
+        }
       },
       onOpen: _synchroniserReferences,
     );
@@ -186,6 +191,7 @@ CREATE TABLE ligne_comptable (
   libelle TEXT NOT NULL,
   prix_unitaire REAL NOT NULL CHECK (prix_unitaire >= 0),
   quantite REAL NOT NULL CHECK (quantite >= 0),
+  nombre_sujets INTEGER CHECK (nombre_sujets IS NULL OR nombre_sujets > 0),
   date_ligne TEXT NOT NULL
 )''');
 
@@ -445,6 +451,7 @@ GROUP BY et.id''', [elevageId]);
       if (et.isEmpty)
         throw const RegleException('Bâtiment du lot introuvable.');
       final initial = (et.first['effectif_initial'] as num).toInt();
+      final elevageId = (et.first['elevage_id'] as num).toInt();
 
       final autres = await txn.rawQuery('''
 SELECT COALESCE(SUM(nb_morts), 0) AS m
@@ -453,7 +460,28 @@ WHERE elevage_trano_id = ? AND date_suivi <> ?''',
           [s.elevageTranoId, dateIso(s.dateSuivi)]);
       final mortsAutres = (autres.first['m'] as num).toInt();
 
-      if (s.nbMorts > initial - mortsAutres) {
+      final mortsLot = await txn.rawQuery('''
+SELECT COALESCE(SUM(s.nb_morts), 0) AS n
+FROM suivi_quotidien s
+JOIN elevage_trano et ON et.id = s.elevage_trano_id
+WHERE et.elevage_id = ?
+AND NOT (s.elevage_trano_id = ? AND s.date_suivi = ?)''',
+          [elevageId, s.elevageTranoId, dateIso(s.dateSuivi)]);
+      final vendus = await txn.rawQuery('''
+SELECT COALESCE(SUM(nombre_sujets), 0) AS n
+FROM ligne_comptable
+WHERE elevage_id = ?''', [elevageId]);
+      final initialLot = await txn.rawQuery('''
+SELECT COALESCE(SUM(effectif_initial), 0) AS n
+FROM elevage_trano
+WHERE elevage_id = ?''', [elevageId]);
+      final sujetsVendus = (vendus.first['n'] as num).toInt();
+
+      if (s.nbMorts > initial - mortsAutres ||
+          s.nbMorts >
+              (initialLot.first['n'] as num).toInt() -
+                  (mortsLot.first['n'] as num).toInt() -
+                  sujetsVendus) {
         throw const RegleException(
             'Il y a plus de morts que de sujets restants.');
       }
@@ -508,17 +536,35 @@ WHERE et.elevage_id = ?
 GROUP BY s.date_suivi
 ORDER BY s.date_suivi''', [elevageId]);
 
+    final ventes = await d.rawQuery('''
+SELECT date_ligne, SUM(nombre_sujets) AS vendus
+FROM ligne_comptable
+WHERE elevage_id = ? AND type = 'PRODUIT' AND nombre_sujets IS NOT NULL
+GROUP BY date_ligne''', [elevageId]);
+    final vendusParDate = {
+      for (final r in ventes)
+        r['date_ligne'] as String: (r['vendus'] as num).toInt(),
+    };
+    final datesVentes = vendusParDate.keys.toList()..sort();
+
     final init = await d.rawQuery(
         'SELECT COALESCE(SUM(effectif_initial), 0) AS n FROM elevage_trano WHERE elevage_id = ?',
         [elevageId]);
     var restant = (init.first['n'] as num).toInt();
 
     final out = <SuiviJour>[];
+    var indexVente = 0;
     for (final r in rows) {
+      final date = r['date_suivi'] as String;
+      while (indexVente < datesVentes.length &&
+          datesVentes[indexVente].compareTo(date) <= 0) {
+        restant -= vendusParDate[datesVentes[indexVente]]!;
+        indexVente++;
+      }
       final morts = (r['morts'] as num?)?.toInt() ?? 0;
       restant -= morts;
       out.add(SuiviJour(
-        date: parseDate(r['date_suivi'] as String),
+        date: parseDate(date),
         ageJours: (r['age_jours'] as num).toInt(),
         nbMorts: morts,
         alimentKg: (r['aliment_kg'] as num?)?.toDouble(),
@@ -623,8 +669,38 @@ ORDER BY v.date_prevue''', [elevageId]);
       throw const RegleException(
           'Le prix et la quantité doivent être positifs.');
     }
+    if (l.nombreVolailles != null &&
+        (l.type != TypeLigne.produit || l.nombreVolailles! <= 0)) {
+      throw const RegleException(
+          'Le nombre de volailles vendues doit être positif.');
+    }
     final d = await db;
-    return d.insert('ligne_comptable', l.toMap());
+    return d.transaction((txn) async {
+      final nombre = l.nombreVolailles;
+      if (nombre != null) {
+        final initial = await txn.rawQuery('''
+SELECT COALESCE(SUM(effectif_initial), 0) AS n
+FROM elevage_trano
+WHERE elevage_id = ?''', [l.elevageId]);
+        final morts = await txn.rawQuery('''
+SELECT COALESCE(SUM(s.nb_morts), 0) AS n
+FROM suivi_quotidien s
+JOIN elevage_trano et ON et.id = s.elevage_trano_id
+WHERE et.elevage_id = ?''', [l.elevageId]);
+        final vendus = await txn.rawQuery('''
+SELECT COALESCE(SUM(nombre_sujets), 0) AS n
+FROM ligne_comptable
+WHERE elevage_id = ?''', [l.elevageId]);
+        final disponibles = (initial.first['n'] as num).toInt() -
+            (morts.first['n'] as num).toInt() -
+            (vendus.first['n'] as num).toInt();
+        if (nombre > disponibles) {
+          throw RegleException(
+              'Il ne reste que $disponibles volailles dans ce lot.');
+        }
+      }
+      return txn.insert('ligne_comptable', l.toMap());
+    });
   }
 
   Future<void> supprimerLigne(int id) async {
