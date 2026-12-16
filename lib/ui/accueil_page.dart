@@ -1,7 +1,7 @@
 // =====================================================================
 // accueil_page.dart : tableau de bord intelligent.
-// Résumé du jour, indicateurs, modules (accès aux écrans absents de la
-// barre du bas), alertes, prévision, à venir, rentabilité et saisie
+// Résumé du jour, indicateurs, accès aux modules, alertes, prévision,
+// à venir, rentabilité et saisie
 // rapide envoyée à l'assistant.
 // =====================================================================
 import 'package:flutter/material.dart';
@@ -11,7 +11,6 @@ import '../data/app_state.dart';
 import '../data/models.dart';
 import '../ia/previsions.dart';
 import 'elevages_page.dart' show NouveauLotPage;
-import 'finances_page.dart';
 import 'widgets.dart';
 
 class AccueilPage extends StatefulWidget {
@@ -385,7 +384,7 @@ class _AccueilPageState extends State<AccueilPage> {
     ];
   }
 
-  // ----- Modules : écrans qui ne sont pas dans la barre du bas -----
+  // ----- Accès rapides aux modules -----
   Widget _modules(BuildContext context) {
     void ouvrir(Widget page) => Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => page));
@@ -397,7 +396,7 @@ class _AccueilPageState extends State<AccueilPage> {
         detail: 'Achats, ventes, marge',
         fond: Palette.vertPale,
         couleur: Palette.vertFonce,
-        onTap: () => ouvrir(const FinancesPage()),
+        onTap: () => allerA(5),
       ),
       _CarteModule(
         icone: Icons.medical_services_outlined,
@@ -641,8 +640,7 @@ class _AccueilPageState extends State<AccueilPage> {
   Widget _rentabilite(BuildContext context, ContexteLot c, List<Prevision> ps) {
     final marge = _p(ps, 'marge');
     final bilan = c.bilan;
-    void ouvrir() => Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => const FinancesPage()));
+    void ouvrir() => allerA(5);
 
     if (marge != null && marge.valeur != null) {
       final v = marge.valeur!;

@@ -1,8 +1,8 @@
 // =====================================================================
 // main.dart : initialisation, thème (palette de ui/widgets.dart),
-// navigation à 5 onglets.
-// Accueil · Lots · Suivi · Santé · Assistant (Finances s'ouvre depuis
-// l'Accueil). Tout fonctionne hors ligne : SQLite + moteurs de lib/ia/.
+// navigation à 6 onglets.
+// Accueil · Lots · Suivi · Santé · Assistant · Comptabilité.
+// Tout fonctionne hors ligne : SQLite + moteurs de lib/ia/.
 // =====================================================================
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -15,6 +15,7 @@ import 'ia/previsions.dart';
 import 'ui/accueil_page.dart';
 import 'ui/assistant_page.dart';
 import 'ui/elevages_page.dart';
+import 'ui/finances_page.dart';
 import 'ui/sante_page.dart';
 import 'ui/suivi_page.dart';
 import 'ui/widgets.dart';
@@ -155,6 +156,7 @@ class CoquePrincipale extends StatelessWidget {
     SuiviPage(),
     SantePage(),
     AssistantPage(),
+    FinancesPage(),
   ];
 
   @override
@@ -233,6 +235,10 @@ class CoquePrincipale extends StatelessWidget {
                     icon: Icon(Icons.chat_bubble_outline_rounded),
                     selectedIcon: Icon(Icons.chat_bubble_rounded),
                     label: 'Assistant'),
+                NavigationDestination(
+                    icon: Icon(Icons.account_balance_wallet_outlined),
+                    selectedIcon: Icon(Icons.account_balance_wallet),
+                    label: 'Compta'),
               ],
             ),
           ),

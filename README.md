@@ -4,6 +4,11 @@ Assistant d'élevage avicole 100 % hors ligne (poulets de chair et pondeuses) :
 suivi quotidien, alertes, prévisions, calendrier de vaccination, comptabilité
 et assistant conversationnel en français et en malgache.
 
+Dans l'onglet « Compta », choisissez « Poulets de chair (kg) » ou
+« Poules réformées (kg) » pour saisir le prix par kilogramme et le poids total
+vendu, grammes compris : par exemple, 2,89 kg à 11 000 Ar/kg donnent
+31 790 Ar. Les ventes à l'unité restent possibles.
+
 ## Organisation
 
 - `lib/data/` : modèles, base SQLite locale, état de l'application.
@@ -30,5 +35,5 @@ flutter run
 flutter test
 ```
 
-`flutter test` exécute `test/ia_test.dart`, qui vérifie la compréhension des
-messages, le diagnostic, les prévisions et les alertes.
+`flutter test` vérifie notamment la compréhension des messages, le diagnostic,
+les prévisions, les alertes et la comptabilité.

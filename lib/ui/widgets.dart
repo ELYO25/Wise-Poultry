@@ -76,7 +76,7 @@ class Palette {
 // ---------------------------------------------------------------------
 // Signaux de navigation (évitent de passer des callbacks partout)
 // ---------------------------------------------------------------------
-/// Onglet affiché : 0 Accueil, 1 Lots, 2 Suivi, 3 Santé, 4 Assistant.
+/// Onglet affiché : 0 Accueil, 1 Lots, 2 Suivi, 3 Santé, 4 Assistant, 5 Comptabilité.
 final ValueNotifier<int> ongletActif = ValueNotifier<int>(0);
 
 /// Sous-onglet de Santé : 0 Calendrier, 1 Maladies, 2 Diagnostic.

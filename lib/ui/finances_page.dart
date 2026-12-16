@@ -16,6 +16,12 @@ import 'widgets.dart';
 
 String _ar(double v) => '${v < 0 ? '−' : ''}${formaterMilliers(v.abs())} Ar';
 
+String _quantiteAffichee(double quantite) {
+  final texte = quantite.toString();
+  return (texte.endsWith('.0') ? texte.substring(0, texte.length - 2) : texte)
+      .replaceAll('.', ',');
+}
+
 class FinancesPage extends StatelessWidget {
   const FinancesPage({super.key});
 
@@ -25,7 +31,7 @@ class FinancesPage extends StatelessWidget {
     final c = s.contexte;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Finances')),
+      appBar: AppBar(title: const Text('Comptabilité')),
       floatingActionButton: c == null
           ? null
           : FloatingActionButton.extended(
@@ -96,7 +102,7 @@ class FinancesPage extends StatelessWidget {
         const TitreSection('Écritures'),
         if (c.lignes.isEmpty)
           const Text(
-            'Aucune écriture. Ajoutez vos achats (poussins, aliment, vaccins, litière, électricité, main-d\'œuvre) et vos ventes (œufs, poules réformées, fumier).',
+            'Aucune écriture. Ajoutez vos achats (poussins, aliment, vaccins, litière, électricité, main-d\'œuvre) et vos ventes (œufs, poulets, poules réformées, fumier).',
             style: TextStyle(color: Palette.discret),
           ),
         for (final l in c.lignes)
@@ -114,7 +120,7 @@ class FinancesPage extends StatelessWidget {
                             style:
                                 const TextStyle(fontWeight: FontWeight.w700)),
                         Text(
-                          '${jourFr(l.dateLigne)} · ${formaterNombre(l.quantite, l.quantite % 1 == 0 ? 0 : 1)} × ${formaterMilliers(l.prixUnitaire)} Ar',
+                          '${jourFr(l.dateLigne)} · ${_quantiteAffichee(l.quantite)} × ${formaterMilliers(l.prixUnitaire)} Ar',
                           style: const TextStyle(
                               fontSize: 12.5, color: Palette.discret),
                         ),
@@ -220,7 +226,20 @@ class _FormulaireLigneState extends State<_FormulaireLigne> {
     'Transport',
     'Main-d\'œuvre',
   ];
-  static const _produits = ['Œufs', 'Poules réformées', 'Fumier'];
+  static const _pouletsKg = 'Poulets de chair (kg)';
+  static const _poulesKg = 'Poules réformées (kg)';
+  static const _produits = [
+    'Œufs',
+    _pouletsKg,
+    _poulesKg,
+    'Poules réformées',
+    'Fumier',
+  ];
+
+  bool get _venteAuPoids =>
+      _type == TypeLigne.produit &&
+      (_libelle.text.trim() == _pouletsKg ||
+          _libelle.text.trim() == _poulesKg);
 
   @override
   void dispose() {
@@ -232,6 +251,9 @@ class _FormulaireLigneState extends State<_FormulaireLigne> {
 
   String? get _aide {
     final l = normaliserTexte(_libelle.text);
+    if (_venteAuPoids) {
+      return 'Saisissez le prix pour 1 kg et le poids total vendu en kg (ex. 2,89 kg).';
+    }
     if (l.contains('oeuf'))
       return 'Prix d\'un œuf, quantité = nombre d\'œufs. L\'IA s\'en sert pour estimer la marge.';
     if (l.contains('aliment') || l.contains('provende')) {
@@ -320,10 +342,10 @@ class _FormulaireLigneState extends State<_FormulaireLigne> {
                     onChanged: (_) => setState(() {}),
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(
-                        labelText: 'Prix unitaire',
-                        suffixText: 'Ar',
-                        border: OutlineInputBorder()),
+                    decoration: InputDecoration(
+                        labelText: _venteAuPoids ? 'Prix par kg' : 'Prix unitaire',
+                        suffixText: _venteAuPoids ? 'Ar/kg' : 'Ar',
+                        border: const OutlineInputBorder()),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -333,8 +355,10 @@ class _FormulaireLigneState extends State<_FormulaireLigne> {
                     onChanged: (_) => setState(() {}),
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(
-                        labelText: 'Quantité', border: OutlineInputBorder()),
+                    decoration: InputDecoration(
+                        labelText: _venteAuPoids ? 'Poids total' : 'Quantité',
+                        suffixText: _venteAuPoids ? 'kg' : null,
+                        border: const OutlineInputBorder()),
                   ),
                 ),
               ],

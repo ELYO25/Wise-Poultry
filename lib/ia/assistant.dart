@@ -1509,7 +1509,7 @@ class Assistant {
         liste.any((w) => _horsSuivi.contains(racine(w))) &&
         liste.any((w) => double.tryParse(w) != null)) {
       return const ReponseAssistant(
-        'Les ventes, les achats et les prix se notent dans Finances (depuis l\'Accueil) : ils servent à calculer votre marge. Ici, je note le suivi du jour : œufs ramassés, morts, aliment, eau, poids, température.',
+        'Les ventes, les achats et les prix se notent dans Comptabilité : ils servent à calculer votre marge. Ici, je note le suivi du jour : œufs ramassés, morts, aliment, eau, poids, température.',
         suggestions: ['Quelle marge ?', 'Comment va mon lot ?'],
         intention: 'finances',
       );
@@ -2043,7 +2043,7 @@ class Assistant {
       // Poulets de chair : pas de marge prévue, mais le bilan saisi existe.
       if (c.lignes.isEmpty) {
         return const ReponseAssistant(
-            'Je n\'ai pas encore de comptes pour ce lot. Ajoutez vos achats et vos ventes dans Finances (depuis l\'Accueil) pour suivre la marge.',
+            'Je n\'ai pas encore de comptes pour ce lot. Ajoutez vos achats et vos ventes dans Comptabilité pour suivre la marge.',
             intention: 'marge');
       }
       final bilan = c.bilan;
