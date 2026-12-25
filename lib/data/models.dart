@@ -130,6 +130,15 @@ class Elevage {
   final DateTime dateArrivee;
   final StatutElevage statut;
 
+  /// Âge de vente visé des poulets de chair (jours), entre 30 et 35.
+  final int? ageVente;
+  static const int ageVenteMin = 30;
+  static const int ageVenteMax = 35;
+  static const int poidsVenteVisedG = 2500;
+
+  int get ageVenteVise => ageVente ?? ageVenteMax;
+  DateTime get dateVente => ajouterJours(dateArrivee, ageVenteVise - 1);
+
   const Elevage({
     this.id,
     required this.nom,
@@ -138,6 +147,7 @@ class Elevage {
     this.fournisseur,
     required this.dateArrivee,
     this.statut = StatutElevage.enCours,
+    this.ageVente,
   });
 
   /// Jour 1 = jour d'arrivée des sujets.
@@ -157,6 +167,7 @@ class Elevage {
         'fournisseur': fournisseur,
         'date_arrivee': dateIso(dateArrivee),
         'statut': statut.code,
+        'age_vente': ageVente,
       };
 
   factory Elevage.fromMap(Map<String, Object?> m) => Elevage(
@@ -167,6 +178,7 @@ class Elevage {
         fournisseur: m['fournisseur'] as String?,
         dateArrivee: parseDate(m['date_arrivee'] as String),
         statut: StatutElevage.fromCode(m['statut'] as String),
+        ageVente: _int(m['age_vente']),
       );
 }
 

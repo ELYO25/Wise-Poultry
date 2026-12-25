@@ -241,6 +241,14 @@ void main() {
       expect(intention('marary ny akohoko'), 'diagnostic');
     });
 
+    test('la discussion courante reçoit une réponse naturelle', () {
+      expect(intention('Comment ça va ?'), 'discussion');
+      expect(intention('Qui es-tu ?'), 'discussion');
+      expect(intention('au revoir'), 'discussion');
+      expect(intention('je suis découragé'), 'soutien');
+      expect(intention('je suis inquiet, comment va mon lot ?'), 'resume');
+    });
+
     test('une salutation suivie d\'une question répond à la question', () {
       expect(intention('Bonjour'), 'salutation');
       expect(intention('bonjour, où en est mon élevage ?'), 'resume');

@@ -201,7 +201,7 @@ class FinancesPage extends StatelessWidget {
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (_) => const _FormulaireLigne(),
+      builder: (_) => const FormulaireLigne(),
     );
   }
 }
@@ -209,14 +209,23 @@ class FinancesPage extends StatelessWidget {
 // ---------------------------------------------------------------------
 // Formulaire d'écriture
 // ---------------------------------------------------------------------
-class _FormulaireLigne extends StatefulWidget {
-  const _FormulaireLigne();
+class FormulaireLigne extends StatefulWidget {
+  const FormulaireLigne({super.key, this.lot, this.existante, this.disponible});
+
+  /// Lot concerné ; null = lot affiché.
+  final Elevage? lot;
+
+  /// Écriture à corriger ; null = nouvelle écriture.
+  final LigneCompta? existante;
+
+  /// Volailles encore vendables dans [lot].
+  final int? disponible;
 
   @override
-  State<_FormulaireLigne> createState() => _FormulaireLigneState();
+  State<FormulaireLigne> createState() => FormulaireLigneState();
 }
 
-class _FormulaireLigneState extends State<_FormulaireLigne> {
+class FormulaireLigneState extends State<FormulaireLigne> {
   final _libelle = TextEditingController();
   final _prix = TextEditingController();
   final _quantite = TextEditingController();
@@ -262,6 +271,20 @@ class _FormulaireLigneState extends State<_FormulaireLigne> {
         libelle.contains('pondeuse') ||
         libelle.contains('poule') ||
         libelle.contains('volaille');
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    final l = widget.existante;
+    if (l == null) return;
+    String texte(double v) => v % 1 == 0 ? '${v.toInt()}' : '$v';
+    _type = l.type;
+    _date = l.dateLigne;
+    _libelle.text = l.libelle;
+    _prix.text = texte(l.prixUnitaire);
+    _quantite.text = texte(l.quantite);
+    _nombreVolailles.text = l.nombreVolailles?.toString() ?? '';
   }
 
   @override
@@ -315,14 +338,28 @@ class _FormulaireLigneState extends State<_FormulaireLigne> {
           content: Text('Indiquez un nombre entier de volailles vendues.')));
       return;
     }
-    final ok = await context.read<AppState>().ajouterLigne(
-          type: _type,
-          libelle: _libelle.text,
-          prixUnitaire: prix,
-          quantite: quantite,
-          nombreVolailles: nombreVolailles?.toInt(),
-          date: _date,
-        );
+    final etat = context.read<AppState>();
+    final ancienne = widget.existante;
+    final ok = ancienne == null
+        ? await etat.ajouterLigne(
+            elevageId: widget.lot?.id,
+            type: _type,
+            libelle: _libelle.text,
+            prixUnitaire: prix,
+            quantite: quantite,
+            nombreVolailles: nombreVolailles?.toInt(),
+            date: _date,
+          )
+        : await etat.modifierLigne(LigneCompta(
+            id: ancienne.id,
+            elevageId: ancienne.elevageId,
+            type: _type,
+            libelle: _libelle.text.trim(),
+            prixUnitaire: prix,
+            quantite: quantite,
+            nombreVolailles: nombreVolailles?.toInt(),
+            dateLigne: _date,
+          ));
     if (ok && mounted) Navigator.pop(context);
   }
 
@@ -332,8 +369,9 @@ class _FormulaireLigneState extends State<_FormulaireLigne> {
     final prix = lireNombre(_prix);
     final quantite = lireNombre(_quantite);
     final montant = (prix != null && quantite != null) ? prix * quantite : null;
-    final effectifDisponible =
-        context.watch<AppState>().contexte?.effectifActuel;
+    final effectifDisponible = widget.lot == null
+        ? context.watch<AppState>().contexte?.effectifActuel
+        : widget.disponible;
 
     return SafeArea(
       child: SingleChildScrollView(
@@ -343,7 +381,10 @@ class _FormulaireLigneState extends State<_FormulaireLigne> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Nouvelle écriture',
+            Text(
+                widget.existante == null
+                    ? 'Nouvelle écriture'
+                    : 'Modifier l\'écriture',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
             const SizedBox(height: 14),
             SegmentedButton<TypeLigne>(
@@ -443,7 +484,7 @@ class _FormulaireLigneState extends State<_FormulaireLigne> {
                 final d = await showDatePicker(
                   context: context,
                   initialDate: _date,
-                  firstDate: DateTime(DateTime.now().year - 3),
+                  firstDate: DateTime(_date.year - 3),
                   lastDate: DateTime.now().add(const Duration(days: 30)),
                 );
                 if (d != null) setState(() => _date = jour(d));

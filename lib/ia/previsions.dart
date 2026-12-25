@@ -900,16 +900,20 @@ List<Prevision> _croissance(ContexteLot c) {
     ),
   ];
 
-  if (c.elevage.typeProd == TypeProd.chair && c.ageJours < 45) {
-    final cible45 = poidsCibleAge(c, 45);
-    if (cible45 != null) {
+  final vente = c.elevage.ageVenteVise;
+  if (c.elevage.typeProd == TypeProd.chair && c.ageJours < vente) {
+    final cible = poidsCibleAge(c, vente);
+    if (cible != null) {
+      final poids = (r * cible).roundToDouble();
+      final manque = Elevage.poidsVenteVisedG - poids;
       out.add(Prevision(
         code: 'poids_vente',
-        titre: 'Poids prévu à 45 jours',
+        titre: 'Poids prévu à $vente jours',
         unite: 'g',
-        valeur: (r * cible45).roundToDouble(),
-        detail:
-            'Le guide déconseille de garder les poulets de chair au-delà de 45 jours : le coût d\'aliment dépasse alors le gain.',
+        valeur: poids,
+        detail: manque <= 0
+            ? 'Objectif de 2,5 kg atteint pour la vente du ${jourFr(c.elevage.dateVente)}.'
+            : 'Il manquerait ${formaterMilliers(manque)} g pour atteindre 2,5 kg le ${jourFr(c.elevage.dateVente)}.',
       ));
     }
   }

@@ -22,6 +22,7 @@
 // Il comprend le malagasy (mots-clés) mais répond pour l'instant en
 // français : les textes de réponse sont dans ce fichier, à traduire.
 // =====================================================================
+import 'conversation.dart';
 import 'dart:math' as math;
 
 import '../data/models.dart';
@@ -1468,8 +1469,36 @@ class Assistant {
 
   _IndexIntentions get _index => _IndexIntentions.instance;
 
+  int _tour = 0; // fait varier les formulations
+
   // ----- Point d'entrée -----
   ReponseAssistant repondre(String message, ContexteLot? c) {
+    final texte = motsDe(message).join(' ');
+    final detresse = repondreDetresse(texte);
+    if (detresse != null) {
+      _enAttente = null;
+      return detresse;
+    }
+    final reponse = _analyser(message, c);
+    final soutien = empathie(texte);
+    if (soutien == null ||
+        reponse.saisieAConfirmer != null ||
+        reponse.saisieConfirmee != null) {
+      return reponse;
+    }
+    // Rien d'autre compris : on écoute au lieu de dire « pas compris ».
+    if (reponse.intention == 'aide') {
+      return ReponseAssistant(
+        '$soutien Qu\'avez-vous remarqué ? Des morts, moins d\'appétit, des signes de maladie, ou autre chose ?',
+        suggestions: const ['Comment va mon lot ?', 'Quelles alertes ?'],
+        intention: 'soutien',
+      );
+    }
+    return ReponseAssistant('$soutien\n\n${reponse.texte}',
+        suggestions: reponse.suggestions, intention: reponse.intention);
+  }
+
+  ReponseAssistant _analyser(String message, ContexteLot? c) {
     final msg = message.trim();
     if (msg.isEmpty) return _aide();
     final liste = motsDe(msg);
@@ -1515,7 +1544,12 @@ class Assistant {
       );
     }
 
-    // 3. Politesse : salutation ou remerciement seuls
+    // 3. Discussion courante, puis salutation ou remerciement seuls
+    final bavardage = repondreBavardage(liste.join(' '), _tour);
+    if (bavardage != null) {
+      _tour++;
+      return bavardage;
+    }
     if (tok.every(_mercis.contains) &&
         (tok.contains('merci') ||
             tok.contains('misaotra') ||
@@ -2076,7 +2110,7 @@ class Assistant {
       return ReponseAssistant(
         c.elevage.typeProd == TypeProd.pondeuse
             ? 'La réforme se calcule à partir de la 21e semaine, avec au moins 5 jours de ponte enregistrés.'
-            : 'Pour les poulets de chair, le guide conseille de vendre autour de 45 jours.',
+            : 'Vente visée pour ce lot : ${c.elevage.ageVenteVise} jours, le ${jourFr(c.elevage.dateVente)}.',
         intention: 'reforme',
       );
     }

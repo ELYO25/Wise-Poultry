@@ -643,15 +643,16 @@ List<Alerte> _phases(ContexteLot c) {
     ));
   }
 
-  if (!pondeuse && age >= 40) {
+  final vente = c.elevage.ageVenteVise;
+  if (!pondeuse && age >= vente - 5) {
     out.add(_al(
       'vente_chair',
-      age > 45 ? NiveauAlerte.attention : NiveauAlerte.info,
-      age > 45
-          ? 'Au-delà de 45 jours : chaque jour coûte plus qu\'il ne rapporte'
-          : 'Fin de cycle proche (45 jours)',
-      'Le guide déconseille de garder les poulets de chair après 45 jours : l\'aliment et les soins deviennent une perte.',
-      'Arrêtez l\'aliment la veille de l\'abattage, mais laissez l\'eau.',
+      age > vente ? NiveauAlerte.attention : NiveauAlerte.info,
+      age > vente
+          ? 'Âge de vente dépassé ($vente jours)'
+          : 'Vente prévue à $vente jours, le ${jourFr(c.elevage.dateVente)}',
+      'Un médicament donné trop près de la vente peut rester dans la viande.',
+      'Vérifiez le délai d\'attente de chaque traitement. La veille de l\'abattage, arrêtez l\'aliment mais laissez l\'eau.',
     ));
   }
   return out;

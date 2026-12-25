@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import '../data/app_state.dart';
 import '../data/models.dart';
 import '../ia/previsions.dart';
+import 'detail_lot_page.dart';
 import 'widgets.dart';
 
 Future<bool> _confirmer(BuildContext context, String titre, String message,
@@ -105,7 +106,7 @@ class ElevagesPage extends StatelessWidget {
               await s.selectionnerElevage(e.id!);
               allerA(0);
             }
-          : null,
+          : () => _voirDetails(context, e),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -143,6 +144,14 @@ class ElevagesPage extends StatelessWidget {
                   '${e.typeProd.libelle}${e.race == null ? '' : ' · ${e.race}'} · arrivé le ${jourFr(e.dateArrivee)}',
                   style: const TextStyle(fontSize: 13, color: Palette.discret),
                 ),
+                if (enCours && e.typeProd == TypeProd.chair) ...[
+                  Text('Vente prévue le ${jourFr(e.dateVente)}',
+                      style: const TextStyle(fontSize: 13)),
+                  _ChoixAgeVente(
+                    age: e.ageVenteVise,
+                    onChoix: (a) => s.modifierAgeVente(e.id!, a),
+                  ),
+                ],
                 const SizedBox(height: 2),
                 Text(
                   enCours
@@ -165,7 +174,9 @@ class ElevagesPage extends StatelessWidget {
           ),
           PopupMenuButton<String>(
             onSelected: (v) async {
-              if (v == 'terminer') {
+              if (v == 'details') {
+                _voirDetails(context, e);
+              } else if (v == 'terminer') {
                 final ok = await _confirmer(context, 'Terminer ce lot ?',
                     'Le lot sera archivé et ses bâtiments seront libérés. Pensez au vide sanitaire d\'environ 15 jours.',
                     ok: 'Terminer');
@@ -178,6 +189,8 @@ class ElevagesPage extends StatelessWidget {
               }
             },
             itemBuilder: (_) => [
+              const PopupMenuItem<String>(
+                  value: 'details', child: Text('Voir les détails')),
               if (enCours)
                 const PopupMenuItem<String>(
                     value: 'terminer', child: Text('Terminer le lot')),
@@ -189,6 +202,10 @@ class ElevagesPage extends StatelessWidget {
       ),
     );
   }
+
+  void _voirDetails(BuildContext context, Elevage e) =>
+      Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => DetailLotPage(lot: e)));
 
   Widget _carteTrano(BuildContext context, AppState s, Trano t) => Carte(
         padding: const EdgeInsets.fromLTRB(14, 6, 4, 6),
@@ -324,6 +341,7 @@ class _NouveauLotPageState extends State<NouveauLotPage> {
   TypeProd _type = TypeProd.pondeuse;
   String? _race;
   DateTime _date = jour(DateTime.now());
+  int _ageVente = Elevage.ageVenteMax;
   final Set<int> _choisis = {};
   final Map<int, TextEditingController> _effectifs = {};
 
@@ -394,6 +412,7 @@ class _NouveauLotPageState extends State<NouveauLotPage> {
         fournisseur:
             _fournisseur.text.trim().isEmpty ? null : _fournisseur.text.trim(),
         dateArrivee: _date,
+        ageVente: _type == TypeProd.chair ? _ageVente : null,
       ),
       repartition,
     );
@@ -473,6 +492,14 @@ class _NouveauLotPageState extends State<NouveauLotPage> {
                 style: TextStyle(fontSize: 12.5, color: Palette.discret),
               ),
             ),
+          if (_type == TypeProd.chair) ...[
+            const SizedBox(height: 16),
+            const TitreSection('Âge de vente visé'),
+            _ChoixAgeVente(
+              age: _ageVente,
+              onChoix: (a) => setState(() => _ageVente = a),
+            ),
+          ],
           const SizedBox(height: 20),
           const TitreSection('Bâtiments et nombre de sujets'),
           if (s.tranos.isEmpty) ...[
@@ -598,4 +625,24 @@ Future<void> _donneesTest(AppState s) async {
       );
     }
   }
+}
+
+class _ChoixAgeVente extends StatelessWidget {
+  const _ChoixAgeVente({required this.age, required this.onChoix});
+
+  final int age;
+  final ValueChanged<int> onChoix;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+        spacing: 6,
+        children: [
+          for (var a = Elevage.ageVenteMin; a <= Elevage.ageVenteMax; a++)
+            ChoiceChip(
+              label: Text('J$a'),
+              selected: age == a,
+              onSelected: (_) => onChoix(a),
+            ),
+        ],
+      );
 }

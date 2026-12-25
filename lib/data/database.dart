@@ -53,7 +53,7 @@ class AppDatabase {
   Future<Database> _ouvrir() async {
     return openDatabase(
       await chemin,
-      version: 2,
+      version: 3,
       onConfigure: (d) async => d.execute('PRAGMA foreign_keys = ON'),
       onCreate: (d, version) => _creerSchema(d),
       onUpgrade: (d, ancienne, nouvelle) async {
@@ -62,6 +62,9 @@ class AppDatabase {
 ALTER TABLE ligne_comptable
 ADD COLUMN nombre_sujets INTEGER
 CHECK (nombre_sujets IS NULL OR nombre_sujets > 0)''');
+        }
+        if (ancienne < 3) {
+          await d.execute('ALTER TABLE elevage ADD COLUMN age_vente INTEGER');
         }
       },
       onOpen: _synchroniserReferences,
@@ -101,7 +104,8 @@ CREATE TABLE elevage (
   fournisseur TEXT,
   date_arrivee TEXT NOT NULL,
   statut TEXT NOT NULL DEFAULT 'EN_COURS' CHECK (statut IN ('EN_COURS','TERMINE','ANNULE')),
-  cree_le TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  cree_le TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  age_vente INTEGER
 )''');
 
     // Relation elevage 1-n trano : un lot réparti sur plusieurs bâtiments.
@@ -333,6 +337,12 @@ CREATE TABLE ligne_comptable (
     final rows =
         await d.query('elevage', where: 'id = ?', whereArgs: [id], limit: 1);
     return rows.isEmpty ? null : Elevage.fromMap(rows.first);
+  }
+
+  Future<void> modifierAgeVente(int id, int age) async {
+    final d = await db;
+    await d.update('elevage', {'age_vente': age},
+        where: 'id = ?', whereArgs: [id]);
   }
 
   /// Crée un lot, sa répartition par bâtiment et son calendrier de vaccination.
@@ -662,7 +672,7 @@ ORDER BY v.date_prevue''', [elevageId]);
     return rows.map(LigneCompta.fromMap).toList();
   }
 
-  Future<int> ajouterLigne(LigneCompta l) async {
+  void _controlerLigne(LigneCompta l) {
     if (l.libelle.trim().isEmpty)
       throw const RegleException('Ajoutez un libellé.');
     if (l.prixUnitaire < 0 || l.quantite < 0) {
@@ -674,32 +684,46 @@ ORDER BY v.date_prevue''', [elevageId]);
       throw const RegleException(
           'Le nombre de volailles vendues doit être positif.');
     }
+  }
+
+  /// Vérifie que le lot a assez de volailles pour cette vente.
+  /// L'écriture en cours de modification n'est pas comptée deux fois.
+  Future<void> _controlerStock(Transaction txn, LigneCompta l) async {
+    final nombre = l.nombreVolailles;
+    if (nombre == null) return;
+    final r = await txn.rawQuery('''
+SELECT
+  (SELECT COALESCE(SUM(effectif_initial), 0) FROM elevage_trano
+   WHERE elevage_id = ?)
+- (SELECT COALESCE(SUM(s.nb_morts), 0) FROM suivi_quotidien s
+   JOIN elevage_trano et ON et.id = s.elevage_trano_id
+   WHERE et.elevage_id = ?)
+- (SELECT COALESCE(SUM(nombre_sujets), 0) FROM ligne_comptable
+   WHERE elevage_id = ? AND id <> ?) AS n''',
+        [l.elevageId, l.elevageId, l.elevageId, l.id ?? -1]);
+    final disponibles = (r.first['n'] as num).toInt();
+    if (nombre > disponibles) {
+      throw RegleException(
+          'Il ne reste que $disponibles volailles dans ce lot.');
+    }
+  }
+
+  Future<int> ajouterLigne(LigneCompta l) async {
+    _controlerLigne(l);
     final d = await db;
     return d.transaction((txn) async {
-      final nombre = l.nombreVolailles;
-      if (nombre != null) {
-        final initial = await txn.rawQuery('''
-SELECT COALESCE(SUM(effectif_initial), 0) AS n
-FROM elevage_trano
-WHERE elevage_id = ?''', [l.elevageId]);
-        final morts = await txn.rawQuery('''
-SELECT COALESCE(SUM(s.nb_morts), 0) AS n
-FROM suivi_quotidien s
-JOIN elevage_trano et ON et.id = s.elevage_trano_id
-WHERE et.elevage_id = ?''', [l.elevageId]);
-        final vendus = await txn.rawQuery('''
-SELECT COALESCE(SUM(nombre_sujets), 0) AS n
-FROM ligne_comptable
-WHERE elevage_id = ?''', [l.elevageId]);
-        final disponibles = (initial.first['n'] as num).toInt() -
-            (morts.first['n'] as num).toInt() -
-            (vendus.first['n'] as num).toInt();
-        if (nombre > disponibles) {
-          throw RegleException(
-              'Il ne reste que $disponibles volailles dans ce lot.');
-        }
-      }
+      await _controlerStock(txn, l);
       return txn.insert('ligne_comptable', l.toMap());
+    });
+  }
+
+  Future<void> modifierLigne(LigneCompta l) async {
+    _controlerLigne(l);
+    final d = await db;
+    await d.transaction((txn) async {
+      await _controlerStock(txn, l);
+      await txn.update('ligne_comptable', l.toMap(),
+          where: 'id = ?', whereArgs: [l.id]);
     });
   }
 

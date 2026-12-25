@@ -105,6 +105,11 @@ class AppState extends ChangeNotifier {
         return id;
       });
 
+  Future<bool> modifierAgeVente(int id, int age) => _ok(() async {
+        await _db.modifierAgeVente(id, age);
+        await _rafraichir();
+      });
+
   Future<bool> terminerElevage(int id) => _ok(() async {
         await _db.terminerElevage(id);
         await _rafraichir();
@@ -194,9 +199,10 @@ class AppState extends ChangeNotifier {
     required double quantite,
     int? nombreVolailles,
     DateTime? date,
+    int? elevageId, // null = lot affiché
   }) =>
       _ok(() async {
-        final id = _courantId;
+        final id = elevageId ?? _courantId;
         if (id == null) throw const RegleException('Aucun lot sélectionné.');
         await _db.ajouterLigne(
           LigneCompta(
@@ -209,6 +215,11 @@ class AppState extends ChangeNotifier {
             dateLigne: jour(date ?? DateTime.now()),
           ),
         );
+        await _rafraichir();
+      });
+
+  Future<bool> modifierLigne(LigneCompta l) => _ok(() async {
+        await _db.modifierLigne(l);
         await _rafraichir();
       });
 

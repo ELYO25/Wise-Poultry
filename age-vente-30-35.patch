@@ -1,0 +1,295 @@
+diff --git a/assets/references.json b/assets/references.json
+index eecf638..b558afe 100644
+--- a/assets/references.json
++++ b/assets/references.json
+@@ -1,14 +1,14 @@
+ {
+-  "version": 2,
+-  "_commentaire": "CHAIR : guide CTHT « Ny fiompiana akoho fakana hena ». PONDEUSE : guide « Ny fiompiana akoho manatodilava ». Quand le guide donne une fourchette, la valeur retenue est le milieu. Taux de ponte : seulement les semaines citées par le guide (les autres sont interpolées par le moteur de prévision). Augmenter 'version' après chaque correction.",
++  "version": 3,
++  "_commentaire": "CHAIR : aliment, poids (tanjona), eau et température ambiante = « Fiche technique poulet de chair » jour par jour (moyenne de la semaine, poids de fin de semaine, semaine 7 = jour 45) ; densité, lumière et fatana = guide CTHT « Ny fiompiana akoho fakana hena ». PONDEUSE : guide « Ny fiompiana akoho manatodilava ». Quand le guide donne une fourchette, la valeur retenue est le milieu. Taux de ponte : seulement les semaines citées par le guide (les autres sont interpolées par le moteur de prévision). Augmenter 'version' après chaque correction.",
+   "normes": [
+-    {"type_prod": "CHAIR", "semaine": 1, "densite_max_m2": 40, "temp_ambiante_c": 33, "temp_fatana_min_c": 34, "temp_fatana_max_c": 36, "lumiere_w_m2": "3-5", "lumiere_heures": "24", "aliment_g_jour": 23, "type_aliment": "Démarrage", "poids_cible_g": 170, "eau_ml_jour": 46, "taux_ponte_cible": null},
+-    {"type_prod": "CHAIR", "semaine": 2, "densite_max_m2": 30, "temp_ambiante_c": 31, "temp_fatana_min_c": 32, "temp_fatana_max_c": 34, "lumiere_w_m2": "3-5", "lumiere_heures": "24", "aliment_g_jour": 47, "type_aliment": "Démarrage", "poids_cible_g": 417, "eau_ml_jour": 94, "taux_ponte_cible": null},
+-    {"type_prod": "CHAIR", "semaine": 3, "densite_max_m2": 20, "temp_ambiante_c": 29, "temp_fatana_min_c": 30, "temp_fatana_max_c": 32, "lumiere_w_m2": "1-2", "lumiere_heures": "10-14", "aliment_g_jour": 74, "type_aliment": "Démarrage", "poids_cible_g": 745, "eau_ml_jour": 148, "taux_ponte_cible": null},
+-    {"type_prod": "CHAIR", "semaine": 4, "densite_max_m2": 10, "temp_ambiante_c": 27, "temp_fatana_min_c": 28, "temp_fatana_max_c": 30, "lumiere_w_m2": "1-2", "lumiere_heures": "10-14", "aliment_g_jour": 106, "type_aliment": "Démarrage", "poids_cible_g": 1157, "eau_ml_jour": 212, "taux_ponte_cible": null},
+-    {"type_prod": "CHAIR", "semaine": 5, "densite_max_m2": 10, "temp_ambiante_c": 25, "temp_fatana_min_c": 26, "temp_fatana_max_c": 29, "lumiere_w_m2": "0.3", "lumiere_heures": "24", "aliment_g_jour": 140, "type_aliment": "Démarrage + Finition", "poids_cible_g": 1634, "eau_ml_jour": 280, "taux_ponte_cible": null},
+-    {"type_prod": "CHAIR", "semaine": 6, "densite_max_m2": 10, "temp_ambiante_c": null, "temp_fatana_min_c": null, "temp_fatana_max_c": null, "lumiere_w_m2": "0.3", "lumiere_heures": "24", "aliment_g_jour": 166, "type_aliment": "Finition", "poids_cible_g": 2140, "eau_ml_jour": 332, "taux_ponte_cible": null},
+-    {"type_prod": "CHAIR", "semaine": 7, "densite_max_m2": 10, "temp_ambiante_c": null, "temp_fatana_min_c": null, "temp_fatana_max_c": null, "lumiere_w_m2": "0.3", "lumiere_heures": "24", "aliment_g_jour": 187, "type_aliment": "Finition", "poids_cible_g": 2639, "eau_ml_jour": 374, "taux_ponte_cible": null},
++    {"type_prod": "CHAIR", "semaine": 1, "densite_max_m2": 40, "temp_ambiante_c": 31, "temp_fatana_min_c": 34, "temp_fatana_max_c": 36, "lumiere_w_m2": "3-5", "lumiere_heures": "24", "aliment_g_jour": 26, "type_aliment": "Démarrage", "poids_cible_g": 171, "eau_ml_jour": 45, "taux_ponte_cible": null},
++    {"type_prod": "CHAIR", "semaine": 2, "densite_max_m2": 30, "temp_ambiante_c": 27, "temp_fatana_min_c": 32, "temp_fatana_max_c": 34, "lumiere_w_m2": "3-5", "lumiere_heures": "24", "aliment_g_jour": 57, "type_aliment": "Démarrage", "poids_cible_g": 475, "eau_ml_jour": 99, "taux_ponte_cible": null},
++    {"type_prod": "CHAIR", "semaine": 3, "densite_max_m2": 20, "temp_ambiante_c": 25, "temp_fatana_min_c": 30, "temp_fatana_max_c": 32, "lumiere_w_m2": "1-2", "lumiere_heures": "10-14", "aliment_g_jour": 87, "type_aliment": "Démarrage + Croissance", "poids_cible_g": 948, "eau_ml_jour": 165, "taux_ponte_cible": null},
++    {"type_prod": "CHAIR", "semaine": 4, "densite_max_m2": 10, "temp_ambiante_c": 23, "temp_fatana_min_c": 28, "temp_fatana_max_c": 30, "lumiere_w_m2": "1-2", "lumiere_heures": "10-14", "aliment_g_jour": 117, "type_aliment": "Croissance + Finition", "poids_cible_g": 1587, "eau_ml_jour": 223, "taux_ponte_cible": null},
++    {"type_prod": "CHAIR", "semaine": 5, "densite_max_m2": 10, "temp_ambiante_c": 21, "temp_fatana_min_c": 26, "temp_fatana_max_c": 29, "lumiere_w_m2": "0.3", "lumiere_heures": "24", "aliment_g_jour": 148, "type_aliment": "Finition", "poids_cible_g": 2382, "eau_ml_jour": 270, "taux_ponte_cible": null},
++    {"type_prod": "CHAIR", "semaine": 6, "densite_max_m2": 10, "temp_ambiante_c": 20, "temp_fatana_min_c": null, "temp_fatana_max_c": null, "lumiere_w_m2": "0.3", "lumiere_heures": "24", "aliment_g_jour": 178, "type_aliment": "Finition", "poids_cible_g": 3011, "eau_ml_jour": 300, "taux_ponte_cible": null},
++    {"type_prod": "CHAIR", "semaine": 7, "densite_max_m2": 10, "temp_ambiante_c": 20, "temp_fatana_min_c": null, "temp_fatana_max_c": null, "lumiere_w_m2": "0.3", "lumiere_heures": "24", "aliment_g_jour": 200, "type_aliment": "Finition", "poids_cible_g": 3240, "eau_ml_jour": 342, "taux_ponte_cible": null},
+     {"type_prod": "CHAIR", "semaine": 8, "densite_max_m2": 10, "temp_ambiante_c": null, "temp_fatana_min_c": null, "temp_fatana_max_c": null, "lumiere_w_m2": null, "lumiere_heures": null, "aliment_g_jour": null, "type_aliment": null, "poids_cible_g": null, "eau_ml_jour": null, "taux_ponte_cible": null},
+     {"type_prod": "PONDEUSE", "semaine": 1, "densite_max_m2": 35, "temp_ambiante_c": 33, "temp_fatana_min_c": null, "temp_fatana_max_c": null, "lumiere_w_m2": "3-0.7", "lumiere_heures": "24", "aliment_g_jour": 10, "type_aliment": "Poussin", "poids_cible_g": 65, "eau_ml_jour": 30, "taux_ponte_cible": null},
+     {"type_prod": "PONDEUSE", "semaine": 2, "densite_max_m2": 35, "temp_ambiante_c": 31, "temp_fatana_min_c": null, "temp_fatana_max_c": null, "lumiere_w_m2": "0.7", "lumiere_heures": null, "aliment_g_jour": 20, "type_aliment": "Poussin", "poids_cible_g": 125, "eau_ml_jour": 40, "taux_ponte_cible": null},
+@@ -54,6 +54,13 @@
+     {"type_prod": "PONDEUSE", "semaine": 76, "densite_max_m2": 5, "temp_ambiante_c": null, "temp_fatana_min_c": null, "temp_fatana_max_c": null, "lumiere_w_m2": null, "lumiere_heures": null, "aliment_g_jour": 130, "type_aliment": "Ponte", "poids_cible_g": 1900, "eau_ml_jour": 280, "taux_ponte_cible": 60}
+   ],
+   "vaccins": [
++    {"type_prod": "CHAIR", "jour_age": 1, "nom_vaccin": "Eau sucrée (J1)", "maladie_ciblee": "Réhydratation à l'arrivée", "eau_litres": null, "mode": "Eau de boisson"},
++    {"type_prod": "CHAIR", "jour_age": 2, "nom_vaccin": "Tétracolivit (J2 à J5)", "maladie_ciblee": "Antibiotique + vitamines (avis vétérinaire)", "eau_litres": null, "mode": "Eau de boisson"},
++    {"type_prod": "CHAIR", "jour_age": 9, "nom_vaccin": "Biovit (J9 à J13)", "maladie_ciblee": "Vitamines", "eau_litres": null, "mode": "Eau de boisson"},
++    {"type_prod": "CHAIR", "jour_age": 15, "nom_vaccin": "Anti-coccidien (J15-J16)", "maladie_ciblee": "Coccidiose", "eau_litres": null, "mode": "Eau de boisson"},
++    {"type_prod": "CHAIR", "jour_age": 21, "nom_vaccin": "Amin'Total (J21 à J25)", "maladie_ciblee": "Acides aminés et vitamines", "eau_litres": null, "mode": "Eau de boisson"},
++    {"type_prod": "CHAIR", "jour_age": 28, "nom_vaccin": "Anti-coccidien (J28-J29)", "maladie_ciblee": "Coccidiose (vérifier le délai d'attente)", "eau_litres": null, "mode": "Eau de boisson"},
++    {"type_prod": "CHAIR", "jour_age": 31, "nom_vaccin": "Carnitol (J31 à J35)", "maladie_ciblee": "Complément de finition", "eau_litres": null, "mode": "Eau de boisson"},
+     {"type_prod": "CHAIR", "jour_age": 6, "nom_vaccin": "HB1", "maladie_ciblee": "Pesta (Newcastle)", "eau_litres": 8, "mode": "Eau de boisson"},
+     {"type_prod": "CHAIR", "jour_age": 12, "nom_vaccin": "CEVAC IBD L", "maladie_ciblee": "Gumboro", "eau_litres": 12, "mode": "Eau de boisson"},
+     {"type_prod": "CHAIR", "jour_age": 16, "nom_vaccin": "IBD INTER", "maladie_ciblee": "Gumboro", "eau_litres": 15, "mode": "Eau de boisson"},
+diff --git a/lib/data/app_state.dart b/lib/data/app_state.dart
+index 09a585c..6a7bc0a 100644
+--- a/lib/data/app_state.dart
++++ b/lib/data/app_state.dart
+@@ -105,6 +105,11 @@ class AppState extends ChangeNotifier {
+         return id;
+       });
+ 
++  Future<bool> modifierAgeVente(int id, int age) => _ok(() async {
++        await _db.modifierAgeVente(id, age);
++        await _rafraichir();
++      });
++
+   Future<bool> terminerElevage(int id) => _ok(() async {
+         await _db.terminerElevage(id);
+         await _rafraichir();
+diff --git a/lib/data/database.dart b/lib/data/database.dart
+index e0deff0..bdbcb5f 100644
+--- a/lib/data/database.dart
++++ b/lib/data/database.dart
+@@ -53,7 +53,7 @@ class AppDatabase {
+   Future<Database> _ouvrir() async {
+     return openDatabase(
+       await chemin,
+-      version: 2,
++      version: 3,
+       onConfigure: (d) async => d.execute('PRAGMA foreign_keys = ON'),
+       onCreate: (d, version) => _creerSchema(d),
+       onUpgrade: (d, ancienne, nouvelle) async {
+@@ -63,6 +63,9 @@ ALTER TABLE ligne_comptable
+ ADD COLUMN nombre_sujets INTEGER
+ CHECK (nombre_sujets IS NULL OR nombre_sujets > 0)''');
+         }
++        if (ancienne < 3) {
++          await d.execute('ALTER TABLE elevage ADD COLUMN age_vente INTEGER');
++        }
+       },
+       onOpen: _synchroniserReferences,
+     );
+@@ -101,7 +104,8 @@ CREATE TABLE elevage (
+   fournisseur TEXT,
+   date_arrivee TEXT NOT NULL,
+   statut TEXT NOT NULL DEFAULT 'EN_COURS' CHECK (statut IN ('EN_COURS','TERMINE','ANNULE')),
+-  cree_le TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
++  cree_le TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
++  age_vente INTEGER
+ )''');
+ 
+     // Relation elevage 1-n trano : un lot réparti sur plusieurs bâtiments.
+@@ -335,6 +339,12 @@ CREATE TABLE ligne_comptable (
+     return rows.isEmpty ? null : Elevage.fromMap(rows.first);
+   }
+ 
++  Future<void> modifierAgeVente(int id, int age) async {
++    final d = await db;
++    await d.update('elevage', {'age_vente': age},
++        where: 'id = ?', whereArgs: [id]);
++  }
++
+   /// Crée un lot, sa répartition par bâtiment et son calendrier de vaccination.
+   /// Règles : 50 à 10 000 sujets au total, bâtiments distincts et libres.
+   Future<int> creerElevage(Elevage e, List<ElevageTrano> repartition) async {
+diff --git a/lib/data/models.dart b/lib/data/models.dart
+index acf1659..8b912a4 100644
+--- a/lib/data/models.dart
++++ b/lib/data/models.dart
+@@ -130,6 +130,15 @@ class Elevage {
+   final DateTime dateArrivee;
+   final StatutElevage statut;
+ 
++  /// Âge de vente visé des poulets de chair (jours), entre 30 et 35.
++  final int? ageVente;
++  static const int ageVenteMin = 30;
++  static const int ageVenteMax = 35;
++  static const int poidsVenteVisedG = 2500;
++
++  int get ageVenteVise => ageVente ?? ageVenteMax;
++  DateTime get dateVente => ajouterJours(dateArrivee, ageVenteVise - 1);
++
+   const Elevage({
+     this.id,
+     required this.nom,
+@@ -138,6 +147,7 @@ class Elevage {
+     this.fournisseur,
+     required this.dateArrivee,
+     this.statut = StatutElevage.enCours,
++    this.ageVente,
+   });
+ 
+   /// Jour 1 = jour d'arrivée des sujets.
+@@ -157,6 +167,7 @@ class Elevage {
+         'fournisseur': fournisseur,
+         'date_arrivee': dateIso(dateArrivee),
+         'statut': statut.code,
++        'age_vente': ageVente,
+       };
+ 
+   factory Elevage.fromMap(Map<String, Object?> m) => Elevage(
+@@ -167,6 +178,7 @@ class Elevage {
+         fournisseur: m['fournisseur'] as String?,
+         dateArrivee: parseDate(m['date_arrivee'] as String),
+         statut: StatutElevage.fromCode(m['statut'] as String),
++        ageVente: _int(m['age_vente']),
+       );
+ }
+ 
+diff --git a/lib/ia/alertes.dart b/lib/ia/alertes.dart
+index dc5d593..4c836d3 100644
+--- a/lib/ia/alertes.dart
++++ b/lib/ia/alertes.dart
+@@ -643,15 +643,16 @@ List<Alerte> _phases(ContexteLot c) {
+     ));
+   }
+ 
+-  if (!pondeuse && age >= 40) {
++  final vente = c.elevage.ageVenteVise;
++  if (!pondeuse && age >= vente - 5) {
+     out.add(_al(
+       'vente_chair',
+-      age > 45 ? NiveauAlerte.attention : NiveauAlerte.info,
+-      age > 45
+-          ? 'Au-delà de 45 jours : chaque jour coûte plus qu\'il ne rapporte'
+-          : 'Fin de cycle proche (45 jours)',
+-      'Le guide déconseille de garder les poulets de chair après 45 jours : l\'aliment et les soins deviennent une perte.',
+-      'Arrêtez l\'aliment la veille de l\'abattage, mais laissez l\'eau.',
++      age > vente ? NiveauAlerte.attention : NiveauAlerte.info,
++      age > vente
++          ? 'Âge de vente dépassé ($vente jours)'
++          : 'Vente prévue à $vente jours, le ${jourFr(c.elevage.dateVente)}',
++      'Un médicament donné trop près de la vente peut rester dans la viande.',
++      'Vérifiez le délai d\'attente de chaque traitement. La veille de l\'abattage, arrêtez l\'aliment mais laissez l\'eau.',
+     ));
+   }
+   return out;
+diff --git a/lib/ia/assistant.dart b/lib/ia/assistant.dart
+index 1770281..6e2c2ef 100644
+--- a/lib/ia/assistant.dart
++++ b/lib/ia/assistant.dart
+@@ -2076,7 +2076,7 @@ class Assistant {
+       return ReponseAssistant(
+         c.elevage.typeProd == TypeProd.pondeuse
+             ? 'La réforme se calcule à partir de la 21e semaine, avec au moins 5 jours de ponte enregistrés.'
+-            : 'Pour les poulets de chair, le guide conseille de vendre autour de 45 jours.',
++            : 'Vente visée pour ce lot : ${c.elevage.ageVenteVise} jours, le ${jourFr(c.elevage.dateVente)}.',
+         intention: 'reforme',
+       );
+     }
+diff --git a/lib/ia/previsions.dart b/lib/ia/previsions.dart
+index 40d422d..b01b198 100644
+--- a/lib/ia/previsions.dart
++++ b/lib/ia/previsions.dart
+@@ -900,16 +900,20 @@ List<Prevision> _croissance(ContexteLot c) {
+     ),
+   ];
+ 
+-  if (c.elevage.typeProd == TypeProd.chair && c.ageJours < 45) {
+-    final cible45 = poidsCibleAge(c, 45);
+-    if (cible45 != null) {
++  final vente = c.elevage.ageVenteVise;
++  if (c.elevage.typeProd == TypeProd.chair && c.ageJours < vente) {
++    final cible = poidsCibleAge(c, vente);
++    if (cible != null) {
++      final poids = (r * cible).roundToDouble();
++      final manque = Elevage.poidsVenteVisedG - poids;
+       out.add(Prevision(
+         code: 'poids_vente',
+-        titre: 'Poids prévu à 45 jours',
++        titre: 'Poids prévu à $vente jours',
+         unite: 'g',
+-        valeur: (r * cible45).roundToDouble(),
+-        detail:
+-            'Le guide déconseille de garder les poulets de chair au-delà de 45 jours : le coût d\'aliment dépasse alors le gain.',
++        valeur: poids,
++        detail: manque <= 0
++            ? 'Objectif de 2,5 kg atteint pour la vente du ${jourFr(c.elevage.dateVente)}.'
++            : 'Il manquerait ${formaterMilliers(manque)} g pour atteindre 2,5 kg le ${jourFr(c.elevage.dateVente)}.',
+       ));
+     }
+   }
+diff --git a/lib/ui/elevages_page.dart b/lib/ui/elevages_page.dart
+index b29dd2c..86b5e96 100644
+--- a/lib/ui/elevages_page.dart
++++ b/lib/ui/elevages_page.dart
+@@ -143,6 +143,14 @@ class ElevagesPage extends StatelessWidget {
+                   '${e.typeProd.libelle}${e.race == null ? '' : ' · ${e.race}'} · arrivé le ${jourFr(e.dateArrivee)}',
+                   style: const TextStyle(fontSize: 13, color: Palette.discret),
+                 ),
++                if (enCours && e.typeProd == TypeProd.chair) ...[
++                  Text('Vente prévue le ${jourFr(e.dateVente)}',
++                      style: const TextStyle(fontSize: 13)),
++                  _ChoixAgeVente(
++                    age: e.ageVenteVise,
++                    onChoix: (a) => s.modifierAgeVente(e.id!, a),
++                  ),
++                ],
+                 const SizedBox(height: 2),
+                 Text(
+                   enCours
+@@ -324,6 +332,7 @@ class _NouveauLotPageState extends State<NouveauLotPage> {
+   TypeProd _type = TypeProd.pondeuse;
+   String? _race;
+   DateTime _date = jour(DateTime.now());
++  int _ageVente = Elevage.ageVenteMax;
+   final Set<int> _choisis = {};
+   final Map<int, TextEditingController> _effectifs = {};
+ 
+@@ -394,6 +403,7 @@ class _NouveauLotPageState extends State<NouveauLotPage> {
+         fournisseur:
+             _fournisseur.text.trim().isEmpty ? null : _fournisseur.text.trim(),
+         dateArrivee: _date,
++        ageVente: _type == TypeProd.chair ? _ageVente : null,
+       ),
+       repartition,
+     );
+@@ -473,6 +483,14 @@ class _NouveauLotPageState extends State<NouveauLotPage> {
+                 style: TextStyle(fontSize: 12.5, color: Palette.discret),
+               ),
+             ),
++          if (_type == TypeProd.chair) ...[
++            const SizedBox(height: 16),
++            const TitreSection('Âge de vente visé'),
++            _ChoixAgeVente(
++              age: _ageVente,
++              onChoix: (a) => setState(() => _ageVente = a),
++            ),
++          ],
+           const SizedBox(height: 20),
+           const TitreSection('Bâtiments et nombre de sujets'),
+           if (s.tranos.isEmpty) ...[
+@@ -599,3 +617,23 @@ Future<void> _donneesTest(AppState s) async {
+     }
+   }
+ }
++
++class _ChoixAgeVente extends StatelessWidget {
++  const _ChoixAgeVente({required this.age, required this.onChoix});
++
++  final int age;
++  final ValueChanged<int> onChoix;
++
++  @override
++  Widget build(BuildContext context) => Wrap(
++        spacing: 6,
++        children: [
++          for (var a = Elevage.ageVenteMin; a <= Elevage.ageVenteMax; a++)
++            ChoiceChip(
++              label: Text('J$a'),
++              selected: age == a,
++              onSelected: (_) => onChoix(a),
++            ),
++        ],
++      );
++}
